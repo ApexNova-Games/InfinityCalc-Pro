@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Terms of Service — InfinityCalc Pro | ApexNova Games</title>
+    <meta
+      name="description"
+      content="Honest, plain-language Terms of Service for InfinityCalc Pro by ApexNova Games."
+    />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #0c0e12;
+        --surface: #13171f;
+        --border: rgba(148, 163, 184, 0.16);
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #38bdf8;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: 'Plus Jakarta Sans', system-ui, sans-serif; line-height: 1.7; }
+      a { color: var(--accent); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      .wrap { max-width: 820px; margin: 0 auto; padding: 0 20px; }
+      header { border-bottom: 1px solid var(--border); position: sticky; top: 0; background: rgba(12, 14, 18, 0.9); backdrop-filter: blur(12px); }
+      .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 62px; flex-wrap: wrap; padding: 10px 0; }
+      .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 1.05rem; }
+      .brand:hover { text-decoration: none; }
+      .links { display: flex; align-items: center; gap: 16px; font-size: 0.85rem; flex-wrap: wrap; }
+      .links a { color: var(--muted); }
+      .links a.active, .links a:hover { color: var(--text); text-decoration: none; }
+      main { padding: 42px 0 64px; }
+      .updated { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; }
+      h1 { font-family: 'Bricolage Grotesque', sans-serif; font-size: clamp(1.9rem, 4vw, 2.5rem); margin: 8px 0 12px; letter-spacing: -0.025em; }
+      .intro { color: var(--muted); margin: 0 0 28px; font-size: 0.98rem; }
+      h2 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.25rem; margin: 28px 0 10px; }
+      p, li { color: var(--muted); font-size: 0.93rem; }
+      ul { padding-left: 20px; }
+      li { margin-bottom: 6px; }
+      strong { color: var(--text); }
+      .callout { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin: 18px 0 24px; font-size: 0.88rem; color: var(--muted); }
+      footer { border-top: 1px solid var(--border); padding: 22px 0 40px; font-size: 0.82rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
+      .footer-links { display: flex; gap: 16px; flex-wrap: wrap; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap nav">
+        <a class="brand" href="/website.html">
+          <img src="/icon.svg" alt="" width="28" height="28" style="border-radius:7px" />
+          <span>ApexNova Games</span>
+        </a>
+        <nav class="links" aria-label="Legal navigation">
+          <a href="/website.html">Website</a>
+          <a href="/privacy.html">Privacy Policy</a>
+          <a href="/terms.html" class="active">Terms</a>
+          <a href="/">Back to App</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div class="updated">Last Updated: December 20, 2026 · Plain-English Terms</div>
+      <h1>Terms of Service</h1>
+      <p class="intro">
+        By using InfinityCalc Pro (operated by ApexNova Games), you agree to these straightforward terms. They are written honestly so you know exactly what to expect.
+      </p>
+
+      <div class="callout">
+        <strong>TL;DR:</strong> Core math runs locally on your device. AI responses can be wrong, so double-check important results. Don't abuse the server AI proxy or try to bypass Founder access. Contact <a href="mailto:khamesravansh@gmail.com">khamesravansh@gmail.com</a> if anything goes wrong.
+      </div>
+
+      <h2>1. Who Operates This App</h2>
+      <p>
+        InfinityCalc Pro is an independent software project built by <strong>ApexNova Games</strong>. Support and legal contact: <a href="mailto:khamesravansh@gmail.com">khamesravansh@gmail.com</a>.
+      </p>
+
+      <h2>2. Local Math Engine &amp; Hardware Limits</h2>
+      <ul>
+        <li>Calculations run inside your browser using native JavaScript <code>BigInt</code> and <code>Decimal.js</code>.</li>
+        <li>We do not impose an artificial timeout limit, but extremely massive calculations are still limited by your device's memory, CPU speed, and browser tab limits.</li>
+        <li>While we test our algorithms carefully, do not rely solely on any web calculator for safety-critical engineering, medical, or financial decisions without independent verification.</li>
+      </ul>
+
+      <h2>3. AI Solver, ApexNova AI &amp; BYOK Keys</h2>
+      <ul>
+        <li>Optional AI features (Formula Translator, ApexNova AI Chat, Explain Result) use third-party models via server-side keys or your own Bring-Your-Own-Key (BYOK) credentials.</li>
+        <li><strong>AI outputs are not guaranteed accurate.</strong> Always check generated formulas and explanations before using them.</li>
+        <li>Free server-backed AI usage may be rate-limited, temporarily unavailable, or switched between providers (such as Gemini, OpenRouter, or OpenAI) depending on quota and key validity.</li>
+        <li>If you provide your own BYOK key, you are responsible for complying with that provider's terms and managing your own usage/billing limits.</li>
+      </ul>
+
+      <h2>4. Optional Pro Unlocks &amp; Refunds</h2>
+      <ul>
+        <li>InfinityCalc Pro offers free Guest Mode access to core math, mini-games, offline translation, and Fun Zone tools.</li>
+        <li>Optional Pro unlocks (listed at $4.99 / ₹199 lifetime on supported editions) unlock extra visual themes, personalization Studio options, and unlimited <code>.txt</code> exports.</li>
+        <li>Direct UPI payments submitted on web editions enter a manual verification queue until reviewed. Because local preview unlocks live in your browser, clearing site data may reset local state; email us with your UTR/reference code if you need help verifying an unlock.</li>
+        <li>Refund requests for verified payments can be sent to <a href="mailto:khamesravansh@gmail.com">khamesravansh@gmail.com</a> within 7 days of purchase, and we will handle them honestly and fairly.</li>
+      </ul>
+
+      <h2>5. Acceptable Use</h2>
+      <ul>
+        <li>Do not spam, scrape, overload, or attempt to bypass rate limits on server endpoints (<code>/api/*</code>).</li>
+        <li>Do not attempt unauthorized access to the Founder Console or other users' records.</li>
+        <li>Do not submit illegal, harmful, or abusive content through AI prompts or payment reference fields.</li>
+      </ul>
+
+      <h2>6. Intellectual Property &amp; Third-Party Links</h2>
+      <p>
+        The InfinityCalc Pro interface, branding, and custom graphics belong to ApexNova Games. External links — including <a href="https://apexnova-ai.ai.studio/app" target="_blank" rel="noopener noreferrer">ApexNova AI</a>, Google AI Studio, OpenAI, OpenRouter, and app store platforms — have their own separate terms and policies.
+      </p>
+
+      <h2>7. "As Is" Disclaimer &amp; Liability Limit</h2>
+      <p>
+        InfinityCalc Pro is provided <strong>"as is"</strong> without warranties of uninterrupted uptime, zero bugs, or fitness for a specific critical purpose. To the extent permitted by law, ApexNova Games is not liable for indirect losses, lost data, or browser crashes caused by extreme calculations or third-party AI errors.
+      </p>
+
+      <h2>8. Changes to These Terms</h2>
+      <p>
+        We may update these terms as features evolve. Material changes will be reflected by updating the "Last Updated" date at the top of this page. Continued use of the app after changes means you accept the updated terms.
+      </p>
+    </main>
+
+    <footer class="wrap">
+      <span>© 2026 ApexNova Games · InfinityCalc Pro</span>
+      <div class="footer-links">
+        <a href="/website.html">Official Website</a>
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/">Calculator App</a>
+      </div>
+    </footer>
+  </body>
+</html>

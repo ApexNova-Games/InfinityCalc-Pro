@@ -1,0 +1,8 @@
+{
+  "name": "InfinityCalc Pro",
+  "description": "Zero-timeout scientific and big-number calculator by ApexNova Games with background Web Worker math, Play While You Wait mini-games, Fun Zone tools, BYOK AI Solver, and multi-platform store editions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

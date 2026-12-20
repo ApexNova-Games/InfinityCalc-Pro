@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ApexNova Games — InfinityCalc Pro Official Website</title>
+    <meta
+      name="description"
+      content="Honest overview of InfinityCalc Pro by ApexNova Games: a local zero-timeout BigInt & Decimal.js calculator, mini-games, Fun Zone tools, and optional ApexNova AI integration."
+    />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #0c0e12;
+        --surface: #13171f;
+        --border: rgba(148, 163, 184, 0.16);
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #38bdf8;
+        --accent-soft: rgba(56, 189, 248, 0.12);
+        --ok: #34d399;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: 'Plus Jakarta Sans', system-ui, sans-serif; line-height: 1.65; }
+      a { color: var(--accent); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      .wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+      header { border-bottom: 1px solid var(--border); position: sticky; top: 0; background: rgba(12, 14, 18, 0.9); backdrop-filter: blur(12px); z-index: 10; }
+      .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 62px; flex-wrap: wrap; padding: 10px 0; }
+      .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 1.08rem; }
+      .brand:hover { text-decoration: none; }
+      .links { display: flex; align-items: center; gap: 18px; font-size: 0.85rem; flex-wrap: wrap; }
+      .links a { color: var(--muted); }
+      .links a:hover, .links a.active { color: var(--text); text-decoration: none; }
+      .links a.btn-primary, .links a.btn-primary:hover { color: #04131c; text-decoration: none; }
+      .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 12px; font-size: 0.85rem; font-weight: 600; transition: opacity 0.15s; }
+      .btn:hover { opacity: 0.9; text-decoration: none; }
+      .btn-primary { background: var(--accent); color: #04131c; }
+      .btn-ghost { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+      main { padding: 48px 0 64px; }
+      .hero { display: flex; flex-direction: column; gap: 18px; padding-bottom: 40px; border-bottom: 1px solid var(--border); }
+      .kicker { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+      h1 { font-family: 'Bricolage Grotesque', sans-serif; font-size: clamp(2rem, 4.5vw, 3rem); line-height: 1.1; margin: 0; letter-spacing: -0.03em; }
+      .lead { color: var(--muted); font-size: 1.02rem; max-width: 68ch; margin: 0; }
+      .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+      section { margin-top: 40px; }
+      h2 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 1.4rem; margin: 0 0 12px; letter-spacing: -0.02em; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+      .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+      .card h3 { margin: 0 0 6px; font-size: 0.98rem; }
+      .card p { margin: 0; font-size: 0.87rem; color: var(--muted); }
+      .honest-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+      .honest-list li { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; font-size: 0.9rem; color: var(--muted); }
+      .honest-list strong { color: var(--text); }
+      .note { background: var(--accent-soft); border: 1px solid rgba(56, 189, 248, 0.28); border-radius: 14px; padding: 16px 18px; font-size: 0.88rem; color: #dbeafe; }
+      footer { border-top: 1px solid var(--border); padding: 24px 0 40px; font-size: 0.82rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+      .footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap nav">
+        <a class="brand" href="/website.html">
+          <img src="/icon.svg" alt="" width="28" height="28" style="border-radius:7px" />
+          <span>ApexNova Games</span>
+        </a>
+        <nav class="links" aria-label="Site navigation">
+          <a href="/website.html" class="active">Website</a>
+          <a href="/privacy.html">Privacy</a>
+          <a href="/terms.html">Terms</a>
+          <a href="https://apexnova-ai.ai.studio/app" target="_blank" rel="noopener noreferrer">ApexNova AI ↗</a>
+          <a class="btn btn-primary" href="/">Open Calculator</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div class="hero">
+        <span class="kicker">Independent Software · Zero Hype</span>
+        <h1>InfinityCalc Pro by ApexNova Games</h1>
+        <p class="lead">
+          An honest, straightforward web app for computing huge numbers directly inside your browser using native JavaScript BigInt and Decimal.js — without freezing the screen, displaying fake "Infinity" overflows, or forcing you to create an account.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="/">Launch InfinityCalc Pro</a>
+          <a class="btn btn-ghost" href="https://apexnova-ai.ai.studio/app" target="_blank" rel="noopener noreferrer">Open ApexNova AI ↗</a>
+          <a class="btn btn-ghost" href="/privacy.html">Read Honest Privacy Policy</a>
+        </div>
+      </div>
+
+      <section>
+        <h2>What Actually Runs Here</h2>
+        <div class="grid">
+          <div class="card">
+            <h3>Local Big-Number Engine</h3>
+            <p>Factorials, powers, Fibonacci, combinatorics, Chudnovsky Pi, base conversions, digit search, and Benford's Law analysis run inside a dedicated Web Worker on your own device.</p>
+          </div>
+          <div class="card">
+            <h3>Fun Zone &amp; Wait Arcade</h3>
+            <p>Play Neon Brick Breaker or 2048 while long jobs compute, hunt primes locally, compare cosmic scales, find your birthday inside Pi, or try the 60-second Math Speed Arcade.</p>
+          </div>
+          <div class="card">
+            <h3>Optional AI Integration</h3>
+            <p>Translate plain-English word problems with the built-in offline parser for free, or connect to ApexNova AI (via our server proxy or your own BYOK key).</p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>100% Honest Disclosures</h2>
+        <ul class="honest-list">
+          <li><strong>No fake stats or tracking:</strong> We do not show fabricated user counts, fake testimonials, ads, Google Analytics, or third-party tracking pixels.</li>
+          <li><strong>No account required:</strong> Guest Mode works immediately. Settings, history, themes, personalization, and optional BYOK keys stay in your browser's local storage.</li>
+          <li><strong>Real device limits still apply:</strong> "Zero-timeout" means the app never sets an artificial timer that cancels your calculation — it cannot exceed your phone or laptop's physical RAM and CPU.</li>
+          <li><strong>Optional paid unlock:</strong> Core calculating, offline parsing, and Fun Zone tools are free. Optional Pro lifetime unlock is $4.99 / ₹199 on supported web/store editions for extra themes, personalization assets, and unlimited .txt exports.</li>
+          <li><strong>Manual UPI verification:</strong> On web editions supporting direct UPI, submitted payment references (UTRs) are recorded on the server as pending until the founder reviews them.</li>
+          <li><strong>AI can make mistakes:</strong> Local BigInt math is exact, whereas AI-generated word-problem translations and chat explanations can occasionally be wrong. Always double-check important work.</li>
+        </ul>
+      </section>
+
+      <section>
+        <div class="note">
+          <strong>Contact the Developer:</strong> Built and maintained independently by ApexNova Games. Questions, bug reports, refund inquiries, or data removal requests can be sent directly to
+          <a href="mailto:khamesravansh@gmail.com">khamesravansh@gmail.com</a>.
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap">
+      <span>© 2026 ApexNova Games · InfinityCalc Pro</span>
+      <div class="footer-links">
+        <a href="/">Calculator App</a>
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/terms.html">Terms of Service</a>
+        <a href="mailto:khamesravansh@gmail.com">khamesravansh@gmail.com</a>
+      </div>
+    </footer>
+  </body>
+</html>

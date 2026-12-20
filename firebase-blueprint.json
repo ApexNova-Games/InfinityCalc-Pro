@@ -1,0 +1,223 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private owner-only profile document stored under users/{userId}/private/profile to isolate PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 180,
+          "description": "Verified Google account email."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Display name shown inside the app."
+        },
+        "statusBio": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional personalization status bio line."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "pattern": "^(https://.*|)$",
+          "description": "Optional HTTPS avatar URL from Google Auth."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["ownerId", "email", "displayName", "statusBio", "photoUrl", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Owner-only synced calculator and personalization preferences (no API keys or base64 blobs stored).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["obsidian", "daylight", "gold", "matrix", "casio"]
+        },
+        "angleMode": {
+          "type": "string",
+          "enum": ["deg", "rad"]
+        },
+        "precision": {
+          "type": "number"
+        },
+        "muted": {
+          "type": "boolean"
+        },
+        "haptics": {
+          "type": "boolean"
+        },
+        "wallpaper": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "wallpaperDim": {
+          "type": "number"
+        },
+        "surfaceBlur": {
+          "type": "number"
+        },
+        "iconId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "keyShape": {
+          "type": "string",
+          "enum": ["rounded", "pill", "terminal", "glass"]
+        },
+        "accentOverride": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^(#[0-9a-fA-F]{3,8}|)$"
+        },
+        "fontStyle": {
+          "type": "string",
+          "enum": ["modern", "technical", "editorial", "compact"]
+        },
+        "keyDensity": {
+          "type": "string",
+          "enum": ["cozy", "balanced", "compact"]
+        },
+        "soundPack": {
+          "type": "string",
+          "enum": ["soft", "silent", "mechanical", "casio", "bubble"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "theme",
+        "angleMode",
+        "precision",
+        "muted",
+        "haptics",
+        "wallpaper",
+        "wallpaperDim",
+        "surfaceBlur",
+        "iconId",
+        "keyShape",
+        "accentOverride",
+        "fontStyle",
+        "keyDensity",
+        "soundPack",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedCalculation": {
+      "title": "SavedCalculation",
+      "description": "Compact synced calculation history item owned by a signed-in user (no raw multi-megabyte digit dumps).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "expression": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "previewDigits": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "totalDigits": {
+          "type": "number"
+        },
+        "elapsedMs": {
+          "type": "number"
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "isExact": {
+          "type": "boolean"
+        },
+        "engineUsed": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "expression",
+        "previewDigits",
+        "totalDigits",
+        "elapsedMs",
+        "pinned",
+        "isExact",
+        "engineUsed",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/{docId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-only private documents: docId 'profile' stores UserProfile PII; docId 'preferences' stores synced UserPreferences."
+    },
+    "/users/{userId}/history/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/SavedCalculation"
+      },
+      "description": "Owner-only synced calculation history items (bounded preview strings, max 240 chars)."
+    }
+  }
+}
