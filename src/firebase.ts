@@ -202,9 +202,9 @@ export async function syncPreferencesToCloud(user: User, settings: AppSettings):
   const ref = doc(db, 'users', uid, 'private', 'preferences');
   const p = settings.personalization;
   const allowedThemes = new Set(['obsidian', 'daylight', 'gold', 'matrix', 'casio']);
-  const allowedShapes = new Set(['rounded', 'pill', 'terminal', 'glass']);
-  const allowedFonts = new Set(['modern', 'technical', 'editorial', 'compact']);
-  const allowedDensities = new Set(['cozy', 'balanced', 'compact']);
+  const allowedShapes = new Set(['rounded', 'pill', 'sharp', 'glass']);
+  const allowedFonts = new Set(['modern', 'editorial', 'terminal', 'soft']);
+  const allowedDensities = new Set(['compact', 'comfortable', 'xl']);
   const allowedSounds = new Set(['soft', 'silent', 'mechanical', 'casio', 'bubble']);
 
   const payloadFields = {

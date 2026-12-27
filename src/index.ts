@@ -1,12 +1,14 @@
 import {
   AI_PROVIDERS,
   APEXNOVA_AI_URL,
+  APEXNOVA_APPS,
   APP_NAME,
   DEFAULT_FOUNDER_EMAIL,
   PRO_PRICE_INR,
   STUDIO_NAME,
   UPI_AMOUNT_INR,
 } from './constants';
+import Decimal from 'decimal.js';
 import type {
   AIChatMessage,
   AIProviderId,
@@ -14,10 +16,12 @@ import type {
   AISolverOutput,
   AppSettings,
   AppTab,
+  CalcMode,
   CalcResult,
   FounderStatus,
   FunZoneToolId,
   HistoryEntry,
+  MathLabToolId,
   PiMatch,
   PlatformEditionId,
   ResultSubTab,
@@ -54,8 +58,13 @@ import { applyPersonalization, renderAppIconHtml } from './utils/personalization
 import {
   chatViaServerAI,
   claimOrLoginFounder,
+  declineRewardRequest,
+  fetchFounderAnalytics,
   fetchFounderLedger,
   fetchFounderStatus,
+  fetchRewardsCatalog,
+  fetchRewardsEntitlements,
+  fetchRewardsHistory,
   fetchServerConfig,
   founderAddSubscriber,
   founderCreatePromo,
@@ -67,6 +76,8 @@ import {
   logoutFounder,
   recordCheckoutSubscription,
   solveViaServerAI,
+  startRewardRequest,
+  type FounderAnalyticsPayload,
   type RevenueLedger,
 } from './utils/serverApi';
 import { icons } from './components/icons';
@@ -82,6 +93,19 @@ import {
   openWaitGameDrawer,
 } from './components/modals';
 import { openAccountModal } from './components/accountModal';
+import { renderWorkspaceView } from './components/workspaceView';
+import { renderMathLabView, type MathLabState } from './components/mathLabView';
+import { renderRewardsView } from './components/rewardsView';
+import { renderConsentBanner } from './components/consentBanner';
+import {
+  REWARD_CATALOG,
+  type RewardCategory,
+  type RewardDefinition,
+  type RewardEntitlement,
+  type RewardHistoryEntry,
+} from './rewards/catalog';
+import { trackAnalyticsEvent } from './utils/analytics';
+import { clearWorkspaceToken, syncCalcToSql } from './utils/workspace';
 import type { User } from 'firebase/auth';
 import {
   deleteCloudAccountData,
@@ -96,9 +120,19 @@ import {
 
 const TABS: Array<{ id: AppTab; label: string; icon: string }> = [
   { id: 'calculator', label: 'Calculator', icon: icons.calculator },
-  { id: 'ai-solver', label: 'AI Solver', icon: icons.sparkles },
+  { id: 'math-lab', label: 'Math Lab', icon: icons.lab },
+  { id: 'ai-solver', label: 'AI Assistant', icon: icons.sparkles },
   { id: 'fun-zone', label: 'Fun Zone', icon: icons.gamepad },
+  { id: 'rewards', label: 'Rewards', icon: icons.gift },
+  { id: 'workspace', label: 'Workspace', icon: icons.workspace },
   { id: 'settings', label: 'Settings', icon: icons.settings },
+];
+
+const MOBILE_PRIMARY_TABS: Array<{ id: AppTab; label: string; icon: string }> = [
+  { id: 'calculator', label: 'Calc', icon: icons.calculator },
+  { id: 'math-lab', label: 'Math Lab', icon: icons.lab },
+  { id: 'ai-solver', label: 'AI', icon: icons.sparkles },
+  { id: 'rewards', label: 'Rewards', icon: icons.gift },
 ];
 
 class InfinityCalcApp {
@@ -120,11 +154,43 @@ class InfinityCalcApp {
   private calcResult: CalcResult | null = null;
   private calcFullText = '';
   private ansValue = '';
+  private calcMode: CalcMode = 'scientific';
+  private memoryValue = '';
   private calcError: string | null = null;
   private resultSubTab: ResultSubTab = 'digits';
   private resultPage = 1;
   private searchQuery = '';
   private baseInput = '';
+
+  // Math Lab state
+  private mathLabState: MathLabState = {
+    activeTool: 'graphing',
+    isProOrFounder: false,
+    graphMode: 'cartesian',
+    fn1: 'sin(x)',
+    fn2: '0.25*x^2 - 1',
+    fn3: '',
+    paramX: '4*sin(3*t)',
+    paramY: '4*cos(2*t)',
+    viewCenterX: 0,
+    viewCenterY: 0,
+    viewScale: 44,
+  };
+
+  // Rewards Centre state
+  private rewardsCatalog: RewardDefinition[] = REWARD_CATALOG;
+  private rewardsEntitlements: RewardEntitlement[] = [];
+  private rewardsHistory: RewardHistoryEntry[] = [];
+  private rewardsCategory: RewardCategory | 'all' = 'all';
+  private rewardsProviderConfigured = false;
+  private rewardsProviderName = 'Loading provider status...';
+  private rewardsHonestyNote =
+    'The supplied Google AdSense display script does not support rewarded web ads. Rewards require verified server-side callbacks.';
+  private selectedReward: RewardDefinition | null = null;
+  private rewardsBusy = false;
+  private rewardsNotice: string | null = null;
+  private rewardsError: string | null = null;
+  private mobileMoreOpen = false;
 
   // Fun Zone state
   private funTool: FunZoneToolId = 'cosmic-scale';
@@ -175,6 +241,9 @@ class InfinityCalcApp {
   private founderAiTest: { ok: boolean; message: string } | null = null;
   private founderSearchQuery = '';
   private founderStatusFilter: 'all' | 'active' | 'pending' | 'revoked' = 'all';
+  private founderSubTab: 'revenue' | 'analytics' = 'revenue';
+  private founderAnalytics: FounderAnalyticsPayload | null = null;
+  private founderAnalyticsRange: '7d' | '30d' | 'all' = '30d';
 
   // Settings drafts
   private byokShowKey = false;
@@ -198,6 +267,8 @@ class InfinityCalcApp {
   private mainEl!: HTMLElement;
   private headerEl!: HTMLElement;
   private bottomNavEl!: HTMLElement;
+  private mobileMoreEl!: HTMLElement;
+  private consentBannerEl!: HTMLElement;
   private consoleBarEl!: HTMLElement;
 
   constructor(root: HTMLElement) {
@@ -211,6 +282,8 @@ class InfinityCalcApp {
     });
 
     this.settings = loadSettings();
+    this.calcMode = this.settings.calcMode || 'scientific';
+    this.memoryValue = this.settings.memoryValue || '';
     this.history = loadHistory();
     this.detectedEditionId = detectPlatformEdition();
     sound.setMuted(this.settings.muted);
@@ -223,6 +296,7 @@ class InfinityCalcApp {
     this.updateGamepadMode();
     this.startTimerLoop();
     this.render();
+    trackAnalyticsEvent('page_view', { label: 'calculator' });
     void this.loadServerConfig();
     subscribeAuth((user) => {
       this.authUser = user;
@@ -307,6 +381,7 @@ class InfinityCalcApp {
         this.render();
       },
       onSignOut: async () => {
+        clearWorkspaceToken();
         await signOutUser();
         this.authUser = null;
         this.lastCloudSyncText = 'Guest Mode (local only)';
@@ -393,7 +468,9 @@ class InfinityCalcApp {
             <a href="/website.html" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)] inline-flex items-center gap-1">Website ${icons.externalLink}</a>
             <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)] inline-flex items-center gap-1">Privacy ${icons.externalLink}</a>
             <a href="/terms.html" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)] inline-flex items-center gap-1">Terms ${icons.externalLink}</a>
-            <a href="${APEXNOVA_AI_URL}" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] inline-flex items-center gap-1">ApexNova AI ${icons.externalLink}</a>
+            ${APEXNOVA_APPS.map(
+              (app) => `<a href="${escapeHtml(app.url)}" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] inline-flex items-center gap-1">${escapeHtml(app.name)} ${icons.externalLink}</a>`,
+            ).join('')}
             <button type="button" data-footer-founder class="hover:text-amber-300">Founder Console</button>
             <button type="button" data-footer-about class="hover:text-[var(--text)]">About</button>
             <button type="button" data-footer-arcade class="hover:text-[var(--text)]">Arcade</button>
@@ -404,7 +481,9 @@ class InfinityCalcApp {
         </div>
         <div data-wait-banner class="hidden fixed bottom-[72px] md:bottom-5 left-4 right-4 md:left-auto md:right-5 md:w-[360px] z-40 surface-card p-3.5 shadow-xl border-[var(--accent)]"></div>
         <div data-toast-container class="fixed top-16 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"></div>
-        <nav data-bottom-nav aria-label="Primary mobile navigation" class="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur-md grid grid-cols-4 h-[60px] pb-safe"></nav>
+        <div data-consent-banner></div>
+        <div data-mobile-more class="hidden md:hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-end"></div>
+        <nav data-bottom-nav aria-label="Primary mobile navigation" class="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-[var(--border)] bg-[var(--bg)]/95 backdrop-blur-md grid grid-cols-5 h-[60px] pb-safe"></nav>
       </div>
     `;
 
@@ -413,9 +492,16 @@ class InfinityCalcApp {
     this.consoleBarEl = this.root.querySelector('[data-console-bar]')!;
     this.mainEl = this.root.querySelector('[data-main]')!;
     this.bottomNavEl = this.root.querySelector('[data-bottom-nav]')!;
+    this.mobileMoreEl = this.root.querySelector('[data-mobile-more]')!;
+    this.consentBannerEl = this.root.querySelector('[data-consent-banner]')!;
     this.waitBannerEl = this.root.querySelector('[data-wait-banner]')!;
     this.offlineBannerEl = this.root.querySelector('[data-offline-banner]')!;
     this.toastContainer = this.root.querySelector('[data-toast-container]')!;
+
+    renderConsentBanner(this.consentBannerEl, (choice) => {
+      trackAnalyticsEvent('consent_choice', { label: choice });
+      this.render();
+    });
 
     this.root.querySelector('[data-footer-founder]')?.addEventListener('click', () => {
       this.openFounderConsole();
@@ -452,7 +538,7 @@ class InfinityCalcApp {
           ${this.isFounder ? `<span class="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-mono bg-amber-500/20 text-amber-300 border border-amber-400/35">FOUNDER</span>` : ''}
         </button>
 
-        <nav class="hidden md:flex items-center gap-6 text-sm font-medium" aria-label="Primary desktop navigation">
+        <nav class="hidden md:flex items-center gap-4 lg:gap-5 text-xs lg:text-sm font-medium" aria-label="Primary desktop navigation">
           ${TABS.map(
             (t) => `
             <button
@@ -520,20 +606,83 @@ class InfinityCalcApp {
       this.consoleBarEl.classList.add('hidden');
     }
 
-    this.bottomNavEl.innerHTML = TABS.map(
-      (t) => `
-      <button
+    const moreActive =
+      this.activeTab === 'fun-zone' ||
+      this.activeTab === 'workspace' ||
+      this.activeTab === 'settings' ||
+      this.showFounderConsole;
+
+    this.bottomNavEl.innerHTML =
+      MOBILE_PRIMARY_TABS.map(
+        (t) => `
+        <button
+          type="button"
+          data-nav-tab="${t.id}"
+          aria-current="${!this.showFounderConsole && this.activeTab === t.id ? 'page' : 'false'}"
+          class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium min-h-[44px] ${
+            !this.showFounderConsole && this.activeTab === t.id ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
+          }"
+        >
+          ${t.icon}
+          <span class="whitespace-nowrap">${escapeHtml(t.label)}</span>
+        </button>`,
+      ).join('') +
+      `<button
         type="button"
-        data-nav-tab="${t.id}"
-        aria-current="${this.activeTab === t.id ? 'page' : 'false'}"
+        data-mobile-more-toggle
+        aria-expanded="${this.mobileMoreOpen}"
         class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium min-h-[44px] ${
-          this.activeTab === t.id ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
+          moreActive || this.mobileMoreOpen ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
         }"
       >
-        ${t.icon}
-        <span class="whitespace-nowrap">${escapeHtml(t.label)}</span>
-      </button>`,
-    ).join('');
+        ${icons.menu}
+        <span class="whitespace-nowrap">More</span>
+      </button>`;
+
+    if (this.mobileMoreOpen) {
+      this.mobileMoreEl.classList.remove('hidden');
+      this.mobileMoreEl.innerHTML = `
+        <div class="w-full surface-card rounded-t-2xl p-4 pb-8 flex flex-col gap-2 border-t border-[var(--border-strong)]" role="dialog" aria-label="More navigation options">
+          <div class="flex items-center justify-between pb-1">
+            <span class="text-sm font-semibold">More Tools &amp; Account</span>
+            <button type="button" data-more-close aria-label="Close menu" class="p-1 text-[var(--text-muted)]">${icons.close}</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-more-tab="fun-zone" class="btn-secondary p-3 rounded-xl text-xs font-semibold flex items-center gap-2 min-h-[44px]">${icons.gamepad}<span>Fun Zone</span></button>
+            <button type="button" data-more-tab="workspace" class="btn-secondary p-3 rounded-xl text-xs font-semibold flex items-center gap-2 min-h-[44px]">${icons.workspace}<span>Workspace</span></button>
+            <button type="button" data-more-tab="settings" class="btn-secondary p-3 rounded-xl text-xs font-semibold flex items-center gap-2 min-h-[44px]">${icons.settings}<span>Settings</span></button>
+            <button type="button" data-more-founder class="btn-secondary p-3 rounded-xl text-xs font-semibold flex items-center gap-2 min-h-[44px]">${icons.crown}<span>Founder</span></button>
+          </div>
+          <div class="flex flex-wrap gap-3 pt-2 text-[11px] text-[var(--text-muted)] border-t border-[var(--border)]">
+            <a href="/website.html" target="_blank" rel="noopener noreferrer" class="underline">Website</a>
+            <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="underline">Privacy Policy</a>
+            <a href="/terms.html" target="_blank" rel="noopener noreferrer" class="underline">Terms</a>
+          </div>
+        </div>`;
+      this.mobileMoreEl.querySelector('[data-more-close]')?.addEventListener('click', () => {
+        this.mobileMoreOpen = false;
+        this.renderChrome();
+      });
+      this.mobileMoreEl.querySelectorAll<HTMLButtonElement>('[data-more-tab]').forEach((b) => {
+        b.addEventListener('click', () => {
+          this.mobileMoreOpen = false;
+          this.switchTab(b.dataset.moreTab as AppTab);
+        });
+      });
+      this.mobileMoreEl.querySelector('[data-more-founder]')?.addEventListener('click', () => {
+        this.mobileMoreOpen = false;
+        this.openFounderConsole();
+      });
+      this.mobileMoreEl.onclick = (e) => {
+        if (e.target === this.mobileMoreEl) {
+          this.mobileMoreOpen = false;
+          this.renderChrome();
+        }
+      };
+    } else {
+      this.mobileMoreEl.classList.add('hidden');
+      this.mobileMoreEl.innerHTML = '';
+    }
 
     this.headerEl.querySelector('[data-brand-home]')?.addEventListener('click', () => this.switchTab('calculator'));
     this.headerEl.querySelector('[data-header-account]')?.addEventListener('click', () => this.openAccount());
@@ -545,7 +694,15 @@ class InfinityCalcApp {
       else this.openUpgrade();
     });
     this.root.querySelectorAll<HTMLButtonElement>('[data-nav-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => this.switchTab(btn.dataset.navTab as AppTab));
+      btn.addEventListener('click', () => {
+        this.mobileMoreOpen = false;
+        this.switchTab(btn.dataset.navTab as AppTab);
+      });
+    });
+    this.bottomNavEl.querySelector('[data-mobile-more-toggle]')?.addEventListener('click', () => {
+      sound.click();
+      this.mobileMoreOpen = !this.mobileMoreOpen;
+      this.renderChrome();
     });
   }
 
@@ -596,10 +753,91 @@ class InfinityCalcApp {
   }
 
   private async refreshFounderData() {
-    const [status, ledger] = await Promise.all([fetchFounderStatus(), fetchFounderLedger()]);
+    const [status, ledger, analytics] = await Promise.all([
+      fetchFounderStatus(),
+      fetchFounderLedger(),
+      fetchFounderAnalytics(this.founderAnalyticsRange),
+    ]);
     this.founderStatus = status;
     this.founderLedger = ledger;
+    this.founderAnalytics = analytics;
     if (this.showFounderConsole) this.render();
+  }
+
+  private getRewardsUserKey(): string {
+    if (this.authUser?.uid) return `fb_${this.authUser.uid}`;
+    let key = '';
+    try {
+      key = window.localStorage.getItem('infinitycalc.reward_user.v1') || '';
+      if (!key) {
+        key = `guest_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+        window.localStorage.setItem('infinitycalc.reward_user.v1', key);
+      }
+    } catch {
+      key = 'guest_ephemeral';
+    }
+    return key;
+  }
+
+  private async refreshRewardsData() {
+    const userKey = this.getRewardsUserKey();
+    try {
+      const [cat, ent, hist] = await Promise.all([
+        fetchRewardsCatalog(),
+        fetchRewardsEntitlements(userKey),
+        fetchRewardsHistory(userKey),
+      ]);
+      if (cat.ok) {
+        this.rewardsCatalog = cat.catalog;
+        this.rewardsProviderConfigured = cat.rewardedProviderConfigured;
+        this.rewardsProviderName = cat.providerName;
+        this.rewardsHonestyNote = cat.honestyNote;
+      }
+      if (ent.ok) this.rewardsEntitlements = ent.entitlements;
+      if (hist.ok) this.rewardsHistory = hist.history;
+      if (this.activeTab === 'rewards') this.render();
+    } catch {
+      this.rewardsError = 'Could not reach Rewards verification server.';
+      if (this.activeTab === 'rewards') this.render();
+    }
+  }
+
+  private handleMemoryAction(action: 'MC' | 'MR' | 'M+' | 'M-' | 'MS') {
+    if (action === 'MC') {
+      this.memoryValue = '';
+      this.settings.memoryValue = '';
+      this.persistSettings();
+      this.showToast('Memory cleared (MC).');
+      this.render();
+      return;
+    }
+    if (action === 'MR') {
+      if (!this.memoryValue) {
+        this.showToast('Memory register M is empty.');
+        return;
+      }
+      this.expression = this.expression ? `${this.expression}${this.memoryValue}` : this.memoryValue;
+      this.render();
+      return;
+    }
+    const candidate = (this.calcFullText && !this.calcResult?.isScientificTower ? this.calcFullText : this.expression).trim();
+    if (!candidate || !/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(candidate)) {
+      this.showToast('Evaluate a numeric result first before using MS/M+/M-.');
+      return;
+    }
+    try {
+      const curVal = new Decimal(this.memoryValue || '0');
+      const addVal = new Decimal(candidate);
+      const next =
+        action === 'MS' ? addVal : action === 'M+' ? curVal.plus(addVal) : curVal.minus(addVal);
+      this.memoryValue = next.toString();
+      this.settings.memoryValue = this.memoryValue;
+      this.persistSettings();
+      this.showToast(`Memory ${action}: ${this.memoryValue.slice(0, 20)}`);
+      this.render();
+    } catch {
+      this.showToast('Could not update memory register with that value.');
+    }
   }
 
   private openAbout() {
@@ -621,6 +859,11 @@ class InfinityCalcApp {
     destroyFunZoneGames();
     this.showFounderConsole = false;
     this.activeTab = tab;
+    trackAnalyticsEvent('page_view', { label: tab });
+    if (tab === 'rewards') {
+      trackAnalyticsEvent('reward_view', { label: 'centre' });
+      void this.refreshRewardsData();
+    }
     this.renderChrome();
     this.render();
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -639,6 +882,9 @@ class InfinityCalcApp {
         this.switchTab('fun-zone');
       } else if (e.key === 'F4') {
         e.preventDefault();
+        this.switchTab('workspace');
+      } else if (e.key === 'F5') {
+        e.preventDefault();
         this.switchTab('settings');
       }
     });
@@ -648,7 +894,7 @@ class InfinityCalcApp {
     if (this.activeEdition.isConsole) {
       this.gamepadNav.start(
         (action) => {
-          const order: AppTab[] = ['calculator', 'ai-solver', 'fun-zone', 'settings'];
+          const order: AppTab[] = ['calculator', 'ai-solver', 'fun-zone', 'workspace', 'settings'];
           const idx = order.indexOf(this.activeTab);
           if (action === 'tabPrev') this.switchTab(order[(idx + order.length - 1) % order.length]);
           else if (action === 'tabNext') this.switchTab(order[(idx + 1) % order.length]);
@@ -804,6 +1050,7 @@ class InfinityCalcApp {
     this.waitBannerShown = false;
 
     const worker = this.ensureCalcWorker();
+    trackAnalyticsEvent('mode_use', { label: this.calcMode });
     worker.postMessage({
       type: 'calc',
       jobId,
@@ -811,6 +1058,7 @@ class InfinityCalcApp {
       angleMode: this.settings.angleMode,
       precision: this.settings.precision,
       ansValue: this.ansValue || undefined,
+      memValue: this.memoryValue || undefined,
     });
 
     if (this.activeTab === 'calculator') this.render();
@@ -875,6 +1123,7 @@ class InfinityCalcApp {
       saveHistory(this.history);
       if (this.authUser?.emailVerified) {
         void saveCalculationToCloud(this.authUser, entry).catch(() => {});
+        void syncCalcToSql(entry);
       }
       sound.calcDone();
 
@@ -1104,6 +1353,9 @@ class InfinityCalcApp {
           aiTestResult: this.founderAiTest,
           searchQuery: this.founderSearchQuery,
           statusFilter: this.founderStatusFilter,
+          subTab: this.founderSubTab,
+          analytics: this.founderAnalytics,
+          analyticsRange: this.founderAnalyticsRange,
         },
         {
           onLogin: async (code, email) => {
@@ -1208,6 +1460,15 @@ class InfinityCalcApp {
           },
           onCopyText: (val, label) => this.copyText(val, label),
           onOpenPersonalize: () => this.openPersonalize(),
+          onSubTabChange: (tab) => {
+            this.founderSubTab = tab;
+            if (tab === 'analytics') void this.refreshFounderData();
+            this.render();
+          },
+          onAnalyticsRangeChange: (range) => {
+            this.founderAnalyticsRange = range;
+            void this.refreshFounderData();
+          },
         },
       );
       return;
@@ -1228,6 +1489,9 @@ class InfinityCalcApp {
           fullText: this.calcFullText,
           ansAvailable: Boolean(this.ansValue),
           ansPreview: this.ansValue.length > 14 ? `${this.ansValue.slice(0, 10)}…` : this.ansValue,
+          calcMode: this.calcMode,
+          memoryValue: this.memoryValue,
+          isProOrFounder: this.isPro,
           error: this.calcError,
           history: this.history,
           settings: this.settings,
@@ -1247,6 +1511,14 @@ class InfinityCalcApp {
             this.persistSettings();
             this.render();
           },
+          onSetCalcMode: (mode) => {
+            this.calcMode = mode;
+            this.settings.calcMode = mode;
+            this.persistSettings();
+            trackAnalyticsEvent('mode_use', { label: mode });
+            this.render();
+          },
+          onMemoryAction: (act) => this.handleMemoryAction(act),
           onPrecisionChange: (p) => {
             this.settings.precision = p;
             this.persistSettings();
@@ -1301,7 +1573,95 @@ class InfinityCalcApp {
             this.render();
           },
           onOpenArcade: () => this.openWaitDrawer('brick-breaker'),
+          onOpenAIAssistant: () => this.switchTab('ai-solver'),
           onOpenUpgrade: () => this.openUpgrade(),
+        },
+      );
+      return;
+    }
+
+    if (this.activeTab === 'math-lab') {
+      this.mathLabState.isProOrFounder = this.isPro;
+      renderMathLabView(this.mainEl, this.mathLabState, {
+        onSelectTool: (tool: MathLabToolId) => {
+          this.mathLabState.activeTool = tool;
+          trackAnalyticsEvent('mathlab_tool', { label: tool });
+          this.render();
+        },
+        onSendToCalculator: (expr) => {
+          this.expression = expr;
+          this.switchTab('calculator');
+          this.evaluateExpression(expr);
+        },
+        onCopyText: (text, label) => this.copyText(text, label),
+        onGraphStateChange: (patch) => {
+          const modeChanged = patch.graphMode && patch.graphMode !== this.mathLabState.graphMode;
+          this.mathLabState = { ...this.mathLabState, ...patch };
+          if (modeChanged) this.render();
+        },
+      });
+      return;
+    }
+
+    if (this.activeTab === 'rewards') {
+      renderRewardsView(
+        this.mainEl,
+        {
+          catalog: this.rewardsCatalog,
+          entitlements: this.rewardsEntitlements,
+          history: this.rewardsHistory,
+          categoryFilter: this.rewardsCategory,
+          providerConfigured: this.rewardsProviderConfigured,
+          providerName: this.rewardsProviderName,
+          honestyNote: this.rewardsHonestyNote,
+          selectedReward: this.selectedReward,
+          busy: this.rewardsBusy,
+          notice: this.rewardsNotice,
+          error: this.rewardsError,
+        },
+        {
+          onSelectCategory: (cat) => {
+            this.rewardsCategory = cat;
+            this.render();
+          },
+          onRefresh: () => void this.refreshRewardsData(),
+          onOpenOptIn: (rw) => {
+            this.selectedReward = rw;
+            this.rewardsNotice = null;
+            this.rewardsError = null;
+            this.render();
+          },
+          onDecline: async (rw) => {
+            this.selectedReward = null;
+            trackAnalyticsEvent('reward_decline', { label: rw.category });
+            await declineRewardRequest(this.getRewardsUserKey(), rw.id);
+            this.rewardsNotice = `Declined optional perk "${rw.title}". No reward started.`;
+            await this.refreshRewardsData();
+          },
+          onConfirmStart: async (rw) => {
+            this.rewardsBusy = true;
+            this.rewardsError = null;
+            this.render();
+            trackAnalyticsEvent('reward_opt_in', { label: rw.category });
+            try {
+              const res = await startRewardRequest(this.getRewardsUserKey(), rw.id);
+              this.selectedReward = null;
+              if (!res.ok) {
+                this.rewardsError = res.error || 'Could not start reward request.';
+              } else {
+                this.rewardsNotice = res.message || 'Verification nonce issued.';
+              }
+            } catch {
+              this.rewardsError = 'Network error starting reward request.';
+            } finally {
+              this.rewardsBusy = false;
+              await this.refreshRewardsData();
+            }
+          },
+          onCloseModal: () => {
+            this.selectedReward = null;
+            this.render();
+          },
         },
       );
       return;
@@ -1554,6 +1914,19 @@ class InfinityCalcApp {
       return;
     }
 
+    if (this.activeTab === 'workspace') {
+      renderWorkspaceView(this.mainEl, {
+        getLastCalc: () => this.calcResult,
+        getFullText: () => this.calcFullText,
+        getAuthUser: () => this.authUser,
+        onToast: (msg) => this.showToast(msg),
+        onAuthChanged: () => {
+          this.renderChrome();
+        },
+      });
+      return;
+    }
+
     renderSettingsView(
       this.mainEl,
       {
@@ -1653,6 +2026,7 @@ class InfinityCalcApp {
         onOpenPersonalize: () => this.openPersonalize(),
         onOpenFounder: () => this.openFounderConsole(),
         onOpenAccount: () => this.openAccount(),
+        onOpenWorkspace: () => this.switchTab('workspace'),
         onOpenAbout: () => this.openAbout(),
       },
     );

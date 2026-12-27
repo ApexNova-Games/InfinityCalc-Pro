@@ -4,6 +4,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI } from '@google/genai';
+import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
+import {
+  listCalculationsForUid,
+  listWorkspaceExportsForUid,
+  recordWorkspaceExportForUid,
+  saveCalculationForUid,
+} from './src/db/users.ts';
+import {
+  REWARD_CATALOG,
+  getRewardById,
+  type RewardEntitlement,
+  type RewardHistoryEntry,
+} from './src/rewards/catalog.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,6 +32,8 @@ const DEFAULT_FOUNDER_EMAIL = 'khamesravansh@gmail.com';
 const DEFAULT_UPI_ID = 'surbhibardia@okaxis';
 const DATA_DIR = path.join(__dirname, '.data');
 const FOUNDER_FILE = path.join(DATA_DIR, 'founder-state.json');
+const ANALYTICS_FILE = path.join(DATA_DIR, 'analytics-state.json');
+const REWARDS_FILE = path.join(DATA_DIR, 'rewards-state.json');
 
 export interface SubscriberRecord {
   id: string;
@@ -525,6 +540,7 @@ function createApp() {
         { name: 'FOUNDER_CODE', set: hasEnvFounderCode(), purpose: 'Locks Founder Console via environment secret' },
         { name: 'FOUNDER_EMAIL', set: Boolean(getEnvTrimmed('FOUNDER_EMAIL')), purpose: 'Displays your verified owner email hint' },
         { name: 'UPI_ID', set: Boolean(getEnvTrimmed('UPI_ID')), purpose: 'Drives live Web & itch.io QR checkout' },
+        { name: 'REWARD_WEBHOOK_SECRET', set: Boolean(getEnvTrimmed('REWARD_WEBHOOK_SECRET')), purpose: 'HMAC secret for verified Rewarded Ads webhook (e.g. Google Ad Manager)' },
       ],
     });
   });
@@ -872,6 +888,552 @@ function createApp() {
     } catch (err) {
       res.status(502).json({ ok: false, error: cleanByokError(err) });
     }
+  });
+
+  // Authenticated account calculation history & Workspace export log (Cloud SQL PostgreSQL)
+  app.get('/api/account/calculations', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const uid = req.user!.uid;
+      const rows = await listCalculationsForUid(uid);
+      res.json({ ok: true, calculations: rows });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Could not load calculations.';
+      res.status(500).json({ ok: false, error: message });
+    }
+  });
+
+  app.post('/api/account/calculations', requireAuth, async (req: AuthRequest, res) => {
+    const body = req.body ?? {};
+    const clientId = typeof body.clientId === 'string' ? body.clientId.trim().slice(0, 120) : '';
+    const expression = typeof body.expression === 'string' ? body.expression.trim().slice(0, 240) : '';
+    if (!clientId || !expression) {
+      res.status(400).json({ ok: false, error: 'Missing calculation identifier or expression.' });
+      return;
+    }
+    try {
+      const row = await saveCalculationForUid(
+        req.user!.uid,
+        req.user!.email || '',
+        typeof req.user!.name === 'string' ? req.user!.name : '',
+        {
+          clientId,
+          expression,
+          previewDigits: typeof body.previewDigits === 'string' ? body.previewDigits.slice(0, 240) : '',
+          totalDigits: Math.max(0, Math.min(2_000_000_000, Number(body.totalDigits) || 0)),
+          elapsedMs: Math.max(0, Math.min(86_400_000, Math.round(Number(body.elapsedMs) || 0))),
+          method: typeof body.method === 'string' ? body.method.slice(0, 60) : 'BigInt',
+          pinned: Boolean(body.pinned),
+        },
+      );
+      res.json({ ok: true, calculation: row });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Could not save calculation.';
+      res.status(500).json({ ok: false, error: message });
+    }
+  });
+
+  app.get('/api/account/workspace-exports', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const rows = await listWorkspaceExportsForUid(req.user!.uid);
+      res.json({ ok: true, exports: rows });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Could not load export history.';
+      res.status(500).json({ ok: false, error: message });
+    }
+  });
+
+  app.post('/api/account/workspace-exports', requireAuth, async (req: AuthRequest, res) => {
+    const body = req.body ?? {};
+    const service = typeof body.service === 'string' ? body.service.trim().slice(0, 40) : '';
+    const actionType = typeof body.actionType === 'string' ? body.actionType.trim().slice(0, 60) : '';
+    const title = typeof body.title === 'string' ? body.title.trim().slice(0, 180) : '';
+    const externalUrl =
+      typeof body.externalUrl === 'string' && body.externalUrl.startsWith('https://')
+        ? body.externalUrl.slice(0, 500)
+        : '';
+    if (!service || !actionType || !title) {
+      res.status(400).json({ ok: false, error: 'Missing export details.' });
+      return;
+    }
+    try {
+      const row = await recordWorkspaceExportForUid(
+        req.user!.uid,
+        req.user!.email || '',
+        typeof req.user!.name === 'string' ? req.user!.name : '',
+        { service, actionType, title, externalUrl },
+      );
+      res.json({ ok: true, exportRecord: row });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Could not record export.';
+      res.status(500).json({ ok: false, error: message });
+    }
+  });
+
+  // =========================================================================
+  // Privacy-Safe Aggregate Analytics (Zero Math Expression Logging)
+  // =========================================================================
+  interface AnalyticsDayBucket {
+    visits: number;
+    pageViews: number;
+    uniqueSessionHashes: string[];
+    modes: Record<string, number>;
+    mathlabTools: Record<string, number>;
+    sources: Record<string, number>;
+    rewards: { viewed: number; optedIn: number; declined: number; granted: number };
+  }
+  interface PersistedAnalyticsState {
+    days: Record<string, AnalyticsDayBucket>;
+  }
+
+  const loadAnalyticsState = (): PersistedAnalyticsState => {
+    try {
+      if (fs.existsSync(ANALYTICS_FILE)) {
+        const raw = JSON.parse(fs.readFileSync(ANALYTICS_FILE, 'utf8')) as Partial<PersistedAnalyticsState>;
+        if (raw.days && typeof raw.days === 'object') {
+          return { days: raw.days as Record<string, AnalyticsDayBucket> };
+        }
+      }
+    } catch {
+      // Fallback to clean state
+    }
+    return { days: {} };
+  };
+
+  const analyticsState = loadAnalyticsState();
+  const analyticsRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+  const saveAnalyticsState = () => {
+    try {
+      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(ANALYTICS_FILE, JSON.stringify(analyticsState, null, 2), { mode: 0o600 });
+    } catch {
+      // Ignore write failures on read-only FS
+    }
+  };
+
+  const getOrCreateDay = (dayKey: string): AnalyticsDayBucket => {
+    if (!analyticsState.days[dayKey]) {
+      analyticsState.days[dayKey] = {
+        visits: 0,
+        pageViews: 0,
+        uniqueSessionHashes: [],
+        modes: {},
+        mathlabTools: {},
+        sources: {},
+        rewards: { viewed: 0, optedIn: 0, declined: 0, granted: 0 },
+      };
+    }
+    return analyticsState.days[dayKey];
+  };
+
+  const ALLOWED_ANALYTICS_EVENTS = new Set([
+    'page_view',
+    'mode_use',
+    'mathlab_tool',
+    'reward_view',
+    'reward_opt_in',
+    'reward_decline',
+    'consent_choice',
+  ]);
+  const ALLOWED_SOURCES = new Set(['direct', 'search', 'social', 'itch', 'apexnova', 'referral']);
+
+  app.post('/api/analytics/event', (req, res) => {
+    const ip = getClientIp(req);
+    const now = Date.now();
+    let rb = analyticsRateBuckets.get(ip);
+    if (!rb || rb.resetAt < now) {
+      rb = { count: 0, resetAt: now + 60_000 };
+      analyticsRateBuckets.set(ip, rb);
+    }
+    if (rb.count >= 120) {
+      res.status(429).json({ ok: false, error: 'Analytics rate limit reached.' });
+      return;
+    }
+    rb.count += 1;
+
+    const body = req.body ?? {};
+    const event = typeof body.event === 'string' ? body.event.trim() : '';
+    if (!ALLOWED_ANALYTICS_EVENTS.has(event)) {
+      res.status(400).json({ ok: false, error: 'Unsupported event type.' });
+      return;
+    }
+    const label = typeof body.label === 'string'
+      ? body.label.replace(/[^a-z0-9_-]/gi, '').slice(0, 32)
+      : '';
+    const sourceRaw = typeof body.source === 'string' ? body.source.toLowerCase() : 'direct';
+    const source = ALLOWED_SOURCES.has(sourceRaw) ? sourceRaw : 'referral';
+    const rawSession = typeof body.sessionId === 'string' ? body.sessionId.slice(0, 64) : 'anon';
+    const sessionHash = crypto
+      .createHmac('sha256', SESSION_SECRET)
+      .update(rawSession)
+      .digest('hex')
+      .slice(0, 16);
+
+    const dayKey = new Date().toISOString().slice(0, 10);
+    const bucket = getOrCreateDay(dayKey);
+
+    if (!bucket.uniqueSessionHashes.includes(sessionHash) && bucket.uniqueSessionHashes.length < 5000) {
+      bucket.uniqueSessionHashes.push(sessionHash);
+      bucket.visits += 1;
+      bucket.sources[source] = (bucket.sources[source] || 0) + 1;
+    }
+
+    if (event === 'page_view') {
+      bucket.pageViews += 1;
+      if (label) bucket.modes[label] = (bucket.modes[label] || 0) + 1;
+    } else if (event === 'mode_use' && label) {
+      bucket.modes[label] = (bucket.modes[label] || 0) + 1;
+    } else if (event === 'mathlab_tool' && label) {
+      bucket.mathlabTools[label] = (bucket.mathlabTools[label] || 0) + 1;
+    } else if (event === 'reward_view') {
+      bucket.rewards.viewed += 1;
+    } else if (event === 'reward_opt_in') {
+      bucket.rewards.optedIn += 1;
+    } else if (event === 'reward_decline') {
+      bucket.rewards.declined += 1;
+    }
+
+    saveAnalyticsState();
+    res.json({ ok: true });
+  });
+
+  app.get('/api/founder/analytics', requireFounder, (req, res) => {
+    const range = typeof req.query.range === 'string' ? req.query.range : '30d';
+    const cutoffDays = range === '7d' ? 7 : range === 'all' ? 3650 : 30;
+    const cutoffTime = Date.now() - cutoffDays * 86_400_000;
+
+    let totalVisits = 0;
+    let totalPageViews = 0;
+    const modes: Record<string, number> = {};
+    const mathlabTools: Record<string, number> = {};
+    const sources: Record<string, number> = {};
+    const rewards = { viewed: 0, optedIn: 0, declined: 0, granted: 0 };
+    const daily: Array<{ day: string; visits: number; pageViews: number }> = [];
+
+    const sortedDays = Object.keys(analyticsState.days).sort();
+    for (const day of sortedDays) {
+      const dayTime = Date.parse(`${day}T00:00:00Z`);
+      if (Number.isFinite(dayTime) && dayTime < cutoffTime) continue;
+      const b = analyticsState.days[day];
+      totalVisits += b.visits;
+      totalPageViews += b.pageViews;
+      daily.push({ day, visits: b.visits, pageViews: b.pageViews });
+      for (const [k, v] of Object.entries(b.modes)) modes[k] = (modes[k] || 0) + v;
+      for (const [k, v] of Object.entries(b.mathlabTools)) mathlabTools[k] = (mathlabTools[k] || 0) + v;
+      for (const [k, v] of Object.entries(b.sources)) sources[k] = (sources[k] || 0) + v;
+      rewards.viewed += b.rewards.viewed;
+      rewards.optedIn += b.rewards.optedIn;
+      rewards.declined += b.rewards.declined;
+      rewards.granted += b.rewards.granted;
+    }
+
+    res.json({
+      ok: true,
+      range,
+      totals: {
+        visits: totalVisits,
+        pageViews: totalPageViews,
+        uniqueDays: daily.length,
+      },
+      daily: daily.slice(-30),
+      modes,
+      mathlabTools,
+      sources,
+      rewards,
+      adsenseReporting: {
+        connected: false,
+        publisherId: 'ca-pub-3576465233830947',
+        note: 'Google AdSense Management API is not connected in this container. View verified impressions, RPM, and earnings inside your official AdSense dashboard. Zero revenue numbers are fabricated here.',
+      },
+      rewardedProvider: {
+        webhookConfigured: Boolean(getEnvTrimmed('REWARD_WEBHOOK_SECRET')),
+        note: getEnvTrimmed('REWARD_WEBHOOK_SECRET')
+          ? 'Webhook secret is configured. Connect Google Ad Manager (GPT Rewarded Ads) to deliver signed POST /api/rewards/verify callbacks.'
+          : 'REWARD_WEBHOOK_SECRET is unset. Standard AdSense display tags cannot issue rewarded completions.',
+      },
+    });
+  });
+
+  // =========================================================================
+  // Rewards Centre — Strictly Server-Verified Non-Monetary Calculator Perks
+  // =========================================================================
+  interface RewardNonceRecord {
+    nonce: string;
+    userKey: string;
+    rewardId: string;
+    createdAt: number;
+    expiresAt: number;
+    used: boolean;
+  }
+  interface PersistedRewardsState {
+    entitlementsByUser: Record<string, RewardEntitlement[]>;
+    historyByUser: Record<string, RewardHistoryEntry[]>;
+    nonces: Record<string, RewardNonceRecord>;
+  }
+
+  const loadRewardsState = (): PersistedRewardsState => {
+    try {
+      if (fs.existsSync(REWARDS_FILE)) {
+        const raw = JSON.parse(fs.readFileSync(REWARDS_FILE, 'utf8')) as Partial<PersistedRewardsState>;
+        return {
+          entitlementsByUser: raw.entitlementsByUser && typeof raw.entitlementsByUser === 'object' ? raw.entitlementsByUser : {},
+          historyByUser: raw.historyByUser && typeof raw.historyByUser === 'object' ? raw.historyByUser : {},
+          nonces: raw.nonces && typeof raw.nonces === 'object' ? raw.nonces : {},
+        };
+      }
+    } catch {
+      // Fallback
+    }
+    return { entitlementsByUser: {}, historyByUser: {}, nonces: {} };
+  };
+
+  const rewardsState = loadRewardsState();
+
+  const saveRewardsState = () => {
+    try {
+      if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(REWARDS_FILE, JSON.stringify(rewardsState, null, 2), { mode: 0o600 });
+    } catch {
+      // Ignore read-only FS
+    }
+  };
+
+  const sanitizeUserKey = (raw: unknown): string => {
+    if (typeof raw !== 'string') return '';
+    return raw.trim().replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 80);
+  };
+
+  const appendRewardHistory = (
+    userKey: string,
+    rewardId: string,
+    title: string,
+    event: RewardHistoryEntry['event'],
+    detail: string,
+  ) => {
+    if (!rewardsState.historyByUser[userKey]) rewardsState.historyByUser[userKey] = [];
+    rewardsState.historyByUser[userKey].unshift({
+      id: `rh_${crypto.randomBytes(6).toString('hex')}`,
+      rewardId,
+      title,
+      event,
+      timestamp: new Date().toISOString(),
+      detail: detail.slice(0, 220),
+    });
+    rewardsState.historyByUser[userKey] = rewardsState.historyByUser[userKey].slice(0, 120);
+  };
+
+  app.get('/api/rewards/catalog', (_req, res) => {
+    const webhookReady = Boolean(getEnvTrimmed('REWARD_WEBHOOK_SECRET'));
+    res.json({
+      ok: true,
+      catalog: REWARD_CATALOG,
+      rewardedProviderConfigured: webhookReady,
+      providerName: webhookReady
+        ? 'Server-verified webhook ready (Google Ad Manager / compatible provider)'
+        : 'Not yet configured — Google Ad Manager approval & REWARD_WEBHOOK_SECRET required',
+      honestyNote:
+        'The supplied Google AdSense display script (ca-pub-3576465233830947) does not support rewarded web ads. Rewards are never granted by client timers and require server-verified signed callbacks.',
+    });
+  });
+
+  app.get('/api/rewards/entitlements', (req, res) => {
+    const userKey = sanitizeUserKey(req.query.userKey);
+    if (!userKey) {
+      res.status(400).json({ ok: false, error: 'Missing userKey.' });
+      return;
+    }
+    const now = Date.now();
+    const list = rewardsState.entitlementsByUser[userKey] || [];
+    let changed = false;
+    for (const ent of list) {
+      if (ent.status === 'active' && ent.expiresAt && Date.parse(ent.expiresAt) <= now) {
+        ent.status = 'expired';
+        appendRewardHistory(userKey, ent.rewardId, ent.title, 'expired', 'Reward duration ended.');
+        changed = true;
+      }
+    }
+    if (changed) saveRewardsState();
+    res.json({ ok: true, entitlements: list });
+  });
+
+  app.get('/api/rewards/history', (req, res) => {
+    const userKey = sanitizeUserKey(req.query.userKey);
+    if (!userKey) {
+      res.status(400).json({ ok: false, error: 'Missing userKey.' });
+      return;
+    }
+    res.json({ ok: true, history: rewardsState.historyByUser[userKey] || [] });
+  });
+
+  app.post('/api/rewards/decline', (req, res) => {
+    const userKey = sanitizeUserKey(req.body?.userKey);
+    const rewardId = typeof req.body?.rewardId === 'string' ? req.body.rewardId.trim() : '';
+    const reward = getRewardById(rewardId);
+    if (userKey && reward) {
+      appendRewardHistory(userKey, reward.id, reward.title, 'declined', 'User declined optional rewarded ad.');
+      saveRewardsState();
+    }
+    const bucket = getOrCreateDay(new Date().toISOString().slice(0, 10));
+    bucket.rewards.declined += 1;
+    saveAnalyticsState();
+    res.json({ ok: true });
+  });
+
+  app.post('/api/rewards/start', (req, res) => {
+    const userKey = sanitizeUserKey(req.body?.userKey);
+    const rewardId = typeof req.body?.rewardId === 'string' ? req.body.rewardId.trim() : '';
+    const reward = getRewardById(rewardId);
+    if (!userKey || !reward) {
+      res.status(400).json({ ok: false, error: 'Invalid userKey or rewardId.' });
+      return;
+    }
+
+    const now = Date.now();
+    const todayPrefix = new Date(now).toISOString().slice(0, 10);
+    const entList = rewardsState.entitlementsByUser[userKey] || [];
+    const grantedToday = entList.filter(
+      (e) => e.rewardId === reward.id && e.grantedAt.startsWith(todayPrefix),
+    );
+    if (grantedToday.length >= reward.dailyLimit) {
+      res.status(429).json({
+        ok: false,
+        error: `Daily limit reached for ${reward.title} (${reward.dailyLimit}/day).`,
+      });
+      return;
+    }
+
+    const latest = grantedToday[0];
+    if (latest) {
+      const elapsedMin = (now - Date.parse(latest.grantedAt)) / 60_000;
+      if (elapsedMin < reward.cooldownMinutes) {
+        const waitMin = Math.ceil(reward.cooldownMinutes - elapsedMin);
+        res.status(429).json({
+          ok: false,
+          error: `Cooldown active. Please wait ${waitMin} min before starting this reward again.`,
+        });
+        return;
+      }
+    }
+
+    const nonce = crypto.randomBytes(20).toString('hex');
+    const expiresAt = now + 10 * 60_000;
+    rewardsState.nonces[nonce] = {
+      nonce,
+      userKey,
+      rewardId: reward.id,
+      createdAt: now,
+      expiresAt,
+      used: false,
+    };
+    appendRewardHistory(
+      userKey,
+      reward.id,
+      reward.title,
+      'started',
+      'Issued single-use verification nonce (10 min expiry).',
+    );
+    saveRewardsState();
+
+    const bucket = getOrCreateDay(todayPrefix);
+    bucket.rewards.optedIn += 1;
+    saveAnalyticsState();
+
+    const providerReady = Boolean(getEnvTrimmed('REWARD_WEBHOOK_SECRET'));
+    res.json({
+      ok: true,
+      nonce,
+      expiresAt: new Date(expiresAt).toISOString(),
+      rewardId: reward.id,
+      providerReady,
+      message: providerReady
+        ? 'Session started. Waiting for signed rewarded-ad completion webhook.'
+        : 'Verification nonce issued, but no rewarded web ad provider is connected yet (REWARD_WEBHOOK_SECRET unset). Standard AdSense display tags cannot complete rewarded ads.',
+    });
+  });
+
+  app.post('/api/rewards/verify', (req, res) => {
+    const webhookSecret = getEnvTrimmed('REWARD_WEBHOOK_SECRET');
+    if (!webhookSecret) {
+      res.status(503).json({
+        ok: false,
+        error:
+          'Rewarded ad verification webhook is not configured. Add REWARD_WEBHOOK_SECRET and connect a supported provider such as Google Ad Manager (GPT Rewarded Ads). No reward was granted.',
+      });
+      return;
+    }
+
+    const nonce = typeof req.body?.nonce === 'string' ? req.body.nonce.trim() : '';
+    const rewardId = typeof req.body?.rewardId === 'string' ? req.body.rewardId.trim() : '';
+    const userKey = sanitizeUserKey(req.body?.userKey);
+    const sigHeader = String(req.headers['x-reward-signature'] || '').trim().toLowerCase();
+
+    if (!nonce || !rewardId || !userKey || !/^[a-f0-9]{64}$/.test(sigHeader)) {
+      res.status(400).json({ ok: false, error: 'Missing nonce, rewardId, userKey, or valid HMAC signature.' });
+      return;
+    }
+
+    const canonical = `${nonce}:${rewardId}:${userKey}`;
+    const expectedHex = crypto
+      .createHmac('sha256', webhookSecret)
+      .update(canonical)
+      .digest('hex');
+
+    if (!crypto.timingSafeEqual(Buffer.from(sigHeader, 'hex'), Buffer.from(expectedHex, 'hex'))) {
+      appendRewardHistory(userKey, rewardId, rewardId, 'rejected', 'Invalid HMAC webhook signature.');
+      saveRewardsState();
+      res.status(403).json({ ok: false, error: 'Invalid verification signature.' });
+      return;
+    }
+
+    const rec = rewardsState.nonces[nonce];
+    if (!rec) {
+      res.status(404).json({ ok: false, error: 'Verification nonce not found.' });
+      return;
+    }
+    if (rec.used) {
+      res.status(409).json({ ok: false, error: 'Verification nonce has already been redeemed.' });
+      return;
+    }
+    if (Date.now() > rec.expiresAt) {
+      res.status(410).json({ ok: false, error: 'Verification nonce expired.' });
+      return;
+    }
+    if (rec.userKey !== userKey || rec.rewardId !== rewardId) {
+      res.status(400).json({ ok: false, error: 'Nonce does not match rewardId or userKey.' });
+      return;
+    }
+
+    const reward = getRewardById(rewardId);
+    if (!reward) {
+      res.status(404).json({ ok: false, error: 'Reward definition not found.' });
+      return;
+    }
+
+    rec.used = true;
+    const now = Date.now();
+    const entitlement: RewardEntitlement = {
+      id: `ent_${crypto.randomBytes(6).toString('hex')}`,
+      rewardId: reward.id,
+      perkKey: reward.perkKey,
+      title: reward.title,
+      category: reward.category,
+      grantedAt: new Date(now).toISOString(),
+      expiresAt: reward.durationMinutes > 0 ? new Date(now + reward.durationMinutes * 60_000).toISOString() : null,
+      remainingCredits: reward.credits || 0,
+      status: 'active',
+      source: 'verified_webhook',
+      nonce,
+    };
+    if (!rewardsState.entitlementsByUser[userKey]) rewardsState.entitlementsByUser[userKey] = [];
+    rewardsState.entitlementsByUser[userKey].unshift(entitlement);
+    appendRewardHistory(userKey, reward.id, reward.title, 'granted', 'Verified via HMAC webhook signature.');
+    saveRewardsState();
+
+    const bucket = getOrCreateDay(new Date(now).toISOString().slice(0, 10));
+    bucket.rewards.granted += 1;
+    saveAnalyticsState();
+
+    res.json({ ok: true, entitlement });
   });
 
   return app;

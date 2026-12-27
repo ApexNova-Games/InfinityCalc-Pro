@@ -1,4 +1,8 @@
-export type AppTab = 'calculator' | 'ai-solver' | 'fun-zone' | 'settings';
+export type AppTab = 'calculator' | 'math-lab' | 'ai-solver' | 'fun-zone' | 'rewards' | 'workspace' | 'settings';
+
+export type CalcMode = 'standard' | 'scientific';
+
+export type MathLabToolId = 'graphing' | 'equations' | 'matrices' | 'fractions' | 'statistics' | 'units';
 
 export type ThemeId = 'obsidian' | 'daylight' | 'gold' | 'matrix' | 'casio';
 
@@ -288,6 +292,8 @@ export interface AppSettings {
   itchLicenseKey: string;
   utrReference: string;
   angleMode: 'RAD' | 'DEG';
+  calcMode?: CalcMode;
+  memoryValue?: string;
   precision: number;
   muted: boolean;
   haptics: boolean;

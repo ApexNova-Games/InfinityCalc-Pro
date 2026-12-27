@@ -97,7 +97,7 @@
         },
         "keyShape": {
           "type": "string",
-          "enum": ["rounded", "pill", "terminal", "glass"]
+          "enum": ["rounded", "pill", "sharp", "glass"]
         },
         "accentOverride": {
           "type": "string",
@@ -106,11 +106,11 @@
         },
         "fontStyle": {
           "type": "string",
-          "enum": ["modern", "technical", "editorial", "compact"]
+          "enum": ["modern", "editorial", "terminal", "soft"]
         },
         "keyDensity": {
           "type": "string",
-          "enum": ["cozy", "balanced", "compact"]
+          "enum": ["compact", "comfortable", "xl"]
         },
         "soundPack": {
           "type": "string",

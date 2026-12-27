@@ -1,5 +1,6 @@
 import {
   AI_PROVIDERS,
+  APEXNOVA_APPS,
   PLATFORM_EDITIONS,
   PRO_PRICE_INR,
   PRO_PRICE_USD,
@@ -53,6 +54,7 @@ export interface SettingsViewActions {
   onOpenPersonalize: () => void;
   onOpenFounder: () => void;
   onOpenAccount: () => void;
+  onOpenWorkspace: () => void;
   onOpenAbout: () => void;
 }
 
@@ -99,8 +101,8 @@ export function renderSettingsView(
         </button>
       </section>
 
-      <!-- Quick Hubs: Personalize Studio, Founder Command Center & ApexNova AI -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <!-- Quick Hubs: Personalize Studio, Workspace Hub, Founder Command Center & ApexNova AI -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
         <button type="button" data-open-personalize class="surface-card p-4 text-left flex flex-col gap-2 hover:border-[var(--accent)] transition-colors">
           <div class="flex items-center justify-between gap-2">
             <span class="w-9 h-9 rounded-xl flex items-center justify-center bg-[var(--accent-soft)]" style="color:var(--accent)">${icons.palette}</span>
@@ -108,6 +110,15 @@ export function renderSettingsView(
           </div>
           <div class="text-sm font-semibold">Personalize Studio</div>
           <p class="text-[11px] text-[var(--text-muted)]">WhatsApp-style wallpapers, custom app icons, keypad shapes, accents, fonts &amp; sound packs.</p>
+        </button>
+
+        <button type="button" data-open-workspace class="surface-card p-4 text-left flex flex-col gap-2 hover:border-[var(--accent)] transition-colors">
+          <div class="flex items-center justify-between gap-2">
+            <span class="w-9 h-9 rounded-xl flex items-center justify-center bg-[var(--accent-soft)]" style="color:var(--accent)">${icons.workspace}</span>
+            <span class="text-[10px] font-mono text-[var(--text-muted)]">13+ APPS</span>
+          </div>
+          <div class="text-sm font-semibold">Google Workspace Hub</div>
+          <p class="text-[11px] text-[var(--text-muted)]">Drive, Picker, Docs, Sheets, Slides, Forms, Gmail, Calendar, Tasks, Chat, Meet, Contacts &amp; Classroom.</p>
         </button>
 
         <button type="button" data-open-founder class="surface-card p-4 text-left flex flex-col gap-2 border-amber-400/25 hover:border-amber-400/60 transition-colors">
@@ -128,6 +139,31 @@ export function renderSettingsView(
           <p class="text-[11px] text-[var(--text-muted)]">Open your standalone ApexNova AI assistant directly in a new tab.</p>
         </a>
       </div>
+
+      <!-- ApexNova Apps Directory -->
+      <section class="surface-card p-4 flex flex-col gap-3" aria-label="ApexNova ecosystem links">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm font-semibold">ApexNova Apps &amp; AI Assistants</h3>
+          <span class="text-[10px] font-mono text-[var(--text-muted)]">EXTERNAL LINKS</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          ${APEXNOVA_APPS.map(
+            (app) => `
+            <a
+              href="${escapeHtml(app.url)}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="p-3 rounded-xl bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--accent)] transition-colors flex items-center justify-between gap-2"
+            >
+              <div class="min-w-0">
+                <div class="text-xs font-semibold truncate">${escapeHtml(app.name)}</div>
+                <div class="text-[11px] text-[var(--text-muted)] truncate">${escapeHtml(app.subtitle)}</div>
+              </div>
+              <span class="text-[var(--accent)] shrink-0">${icons.externalLink}</span>
+            </a>`,
+          ).join('')}
+        </div>
+      </section>
 
       <!-- Pro Unlock & Preferences -->
       <section class="surface-card p-5 flex flex-col gap-4" aria-label="Pro license and device preferences">
@@ -369,6 +405,7 @@ export function renderSettingsView(
   container.querySelector('[data-open-personalize]')?.addEventListener('click', () => actions.onOpenPersonalize());
   container.querySelector('[data-open-founder]')?.addEventListener('click', () => actions.onOpenFounder());
   container.querySelector('[data-open-account]')?.addEventListener('click', () => actions.onOpenAccount());
+  container.querySelector('[data-open-workspace]')?.addEventListener('click', () => actions.onOpenWorkspace());
   container.querySelector('[data-open-about]')?.addEventListener('click', () => actions.onOpenAbout());
 
   container.querySelector<HTMLInputElement>('[data-toggle-haptics]')?.addEventListener('change', (e) => {

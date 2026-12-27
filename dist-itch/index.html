@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" data-theme="obsidian">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>InfinityCalc Pro — Zero-Timeout Big-Number Calculator by ApexNova Games</title>
+    <meta
+      name="description"
+      content="Zero-timeout scientific and big-number calculator by ApexNova Games. Compute 100,000!, 2^1,000,000, and 50,000 digits of Pi offline in a background Web Worker with mini-games, Fun Zone tools, and BYOK AI Solver."
+    />
+    <meta name="theme-color" content="#0c0e12" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="InfinityCalc" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <meta property="og:title" content="InfinityCalc Pro — ApexNova Games" />
+    <meta
+      property="og:description"
+      content="Scientific and big-number calculator that never times out and never outputs Infinity. Offline PWA with Decimal.js, BigInt Web Workers, digit analysis, mini-games, and multi-platform editions."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>#app-loader{z-index:9999;color:#f1f5f9;background:radial-gradient(circle at 50% 38%,#38bdf81f,#0000 58%),#0c0e12;flex-direction:column;justify-content:center;align-items:center;gap:1.25rem;font-family:Plus Jakarta Sans,system-ui,-apple-system,sans-serif;transition:opacity .42s cubic-bezier(.22,1,.36,1),visibility .42s;display:flex;position:fixed;inset:0}#app-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}.loader-mark{background:#11151d;border:1px solid #94a3b82e;border-radius:20px;justify-content:center;align-items:center;width:72px;height:72px;display:flex;box-shadow:0 20px 50px -20px #38bdf873}.loader-infinity{stroke-dasharray:290;stroke-dashoffset:290px;animation:1.5s ease-in-out infinite loaderDraw}@keyframes loaderDraw{0%{stroke-dashoffset:290px;opacity:.7}50%{stroke-dashoffset:0;opacity:1}to{stroke-dashoffset:-290px;opacity:.7}}.loader-bar-track{background:#94a3b829;border-radius:999px;width:196px;height:3px;overflow:hidden}.loader-bar-fill{background:linear-gradient(90deg,#0ea5e9,#38bdf8,#7dd3fc);border-radius:999px;width:45%;height:100%;animation:1.15s cubic-bezier(.4,0,.2,1) infinite loaderSlide}@keyframes loaderSlide{0%{transform:translate(-110%)}to{transform:translate(260%)}}.loader-title{letter-spacing:-.025em;margin:0;font-family:Bricolage Grotesque,Plus Jakarta Sans,system-ui,sans-serif;font-size:1.35rem;font-weight:700}.loader-sub{letter-spacing:.08em;text-transform:uppercase;color:#94a3b8;margin:.2rem 0 0;font-size:.72rem}.loader-note{color:#64748b;margin:0;font-family:JetBrains Mono,ui-monospace,monospace;font-size:.7rem}@media (prefers-reduced-motion:reduce){.loader-infinity,.loader-bar-fill{stroke-dashoffset:0;width:100%;animation:none}}</style>
+    <script type="module" crossorigin src="./assets/index-CE776uOS.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DwWBUg_n.css">
+  </head>
+  <body>
+    <div id="app-loader" role="status" aria-live="polite" aria-label="Loading InfinityCalc Pro">
+      <div class="loader-mark" aria-hidden="true">
+        <svg viewBox="0 0 120 120" width="48" height="48">
+          <path
+            class="loader-infinity"
+            d="M36 76c-10 0-18-8-18-18s8-18 18-18c13 0 21 10 24 18 3 8 11 18 24 18 10 0 18-8 18-18s-8-18-18-18c-13 0-21 10-24 18-3 8-11 18-24 18z"
+            fill="none"
+            stroke="#38BDF8"
+            stroke-width="9"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </div>
+      <div style="text-align:center">
+        <h1 class="loader-title">InfinityCalc Pro</h1>
+        <p class="loader-sub">ApexNova Games</p>
+      </div>
+      <div class="loader-bar-track" aria-hidden="true"><div class="loader-bar-fill"></div></div>
+      <p class="loader-note">Initializing zero-timeout math engine...</p>
+    </div>
+    <div id="root"></div>
+    <script>
+      window.setTimeout(function () {
+        var el = document.getElementById('app-loader');
+        if (el) {
+          el.classList.add('is-hidden');
+          window.setTimeout(function () {
+            if (el.parentNode) el.parentNode.removeChild(el);
+          }, 500);
+        }
+      }, 3500);
+    </script>
+  </body>
+</html>

@@ -7,7 +7,34 @@ import type {
 
 export const APP_NAME = 'InfinityCalc Pro';
 export const STUDIO_NAME = 'ApexNova Games';
-export const APEXNOVA_AI_URL = 'https://apexnova-ai.ai.studio/app';
+export const APEXNOVA_AI_URL = 'https://apexnova-ai.ai.studio';
+export const APEXNOVA_MUSIC_URL = 'https://apexnova-music.ai.studio';
+export const SINGAPORE_AI_URL = 'https://singapore-ai.ai.studio';
+
+export const APEXNOVA_APPS = [
+  {
+    id: 'apexnova-ai',
+    name: 'ApexNova AI',
+    subtitle: 'Full standalone AI assistant & chat workspace',
+    url: APEXNOVA_AI_URL,
+    badge: 'AI APP',
+  },
+  {
+    id: 'apexnova-music',
+    name: 'ApexNova Music',
+    subtitle: 'AI music & audio experience by ApexNova',
+    url: APEXNOVA_MUSIC_URL,
+    badge: 'MUSIC',
+  },
+  {
+    id: 'singapore-ai',
+    name: 'Singapore AI',
+    subtitle: 'Regional AI assistant & web app',
+    url: SINGAPORE_AI_URL,
+    badge: 'AI APP',
+  },
+] as const;
+
 export const DEFAULT_FOUNDER_EMAIL = 'khamesravansh@gmail.com';
 export const UPI_ID = 'surbhibardia@okaxis';
 export const UPI_MERCHANT_NAME = 'ApexNova Games';

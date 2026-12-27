@@ -1,4 +1,5 @@
 import {
+  APEXNOVA_APPS,
   FREE_DOWNLOAD_DIGIT_LIMIT,
   GIANT_PRESETS,
 } from '../constants';
@@ -8,7 +9,8 @@ import {
   paginateDigits,
   searchInDigits,
 } from '../math/analysis';
-import type { AppSettings, CalcResult, HistoryEntry, ResultSubTab } from '../types';
+import type { AppSettings, CalcMode, CalcResult, HistoryEntry, ResultSubTab } from '../types';
+import { mountAdSlot } from '../ads/adsense';
 import {
   escapeHtml,
   formatBytes,
@@ -32,6 +34,9 @@ export interface CalcViewState {
   fullText: string;
   ansAvailable: boolean;
   ansPreview: string;
+  calcMode: CalcMode;
+  memoryValue: string;
+  isProOrFounder: boolean;
   error: string | null;
   history: HistoryEntry[];
   settings: AppSettings;
@@ -46,6 +51,8 @@ export interface CalcViewActions {
   onEvaluate: (expr?: string) => void;
   onCancel: () => void;
   onToggleAngleMode: () => void;
+  onSetCalcMode: (mode: CalcMode) => void;
+  onMemoryAction: (action: 'MC' | 'MR' | 'M+' | 'M-' | 'MS') => void;
   onPrecisionChange: (prec: number) => void;
   onDownloadFull: () => void;
   onShareCard: () => void;
@@ -59,6 +66,7 @@ export interface CalcViewActions {
   onTogglePinHistory: (id: string) => void;
   onClearHistory: () => void;
   onOpenArcade: () => void;
+  onOpenAIAssistant: () => void;
   onOpenUpgrade: () => void;
 }
 
@@ -67,22 +75,32 @@ const SCI_KEYS: Array<{ label: string; insert: string; aria?: string }> = [
   { label: 'n!', insert: '!', aria: 'Factorial' },
   { label: 'x^y', insert: '^', aria: 'Power' },
   { label: '√', insert: 'sqrt(', aria: 'Square root' },
-  { label: '∛', insert: 'cbrt(', aria: 'Cube root' },
+  { label: 'ⁿ√', insert: 'nroot(', aria: 'Nth root nroot(x, n)' },
   { label: 'π', insert: 'pi', aria: 'Pi constant' },
+  { label: 'τ', insert: 'tau', aria: 'Tau constant 2pi' },
   { label: 'pi(n)', insert: 'pi(', aria: 'Generate n digits of Pi' },
   { label: 'fib(n)', insert: 'fib(', aria: 'Fibonacci' },
   { label: 'nCr', insert: 'choose(', aria: 'Combinations choose' },
   { label: 'nPr', insert: 'perm(', aria: 'Permutations' },
+  { label: 'gcd', insert: 'gcd(', aria: 'Greatest common divisor' },
+  { label: 'lcm', insert: 'lcm(', aria: 'Least common multiple' },
+  { label: 'eˣ', insert: 'exp(' },
+  { label: 'mod', insert: '%', aria: 'Modulo' },
   { label: 'sin', insert: 'sin(' },
   { label: 'cos', insert: 'cos(' },
   { label: 'tan', insert: 'tan(' },
+  { label: 'asin', insert: 'asin(' },
+  { label: 'acos', insert: 'acos(' },
+  { label: 'atan', insert: 'atan(' },
+  { label: 'sinh', insert: 'sinh(' },
+  { label: 'cosh', insert: 'cosh(' },
+  { label: 'tanh', insert: 'tanh(' },
   { label: 'ln', insert: 'ln(' },
   { label: 'log₁₀', insert: 'log10(' },
   { label: 'log₂', insert: 'log2(' },
-  { label: 'eˣ', insert: 'exp(' },
+  { label: 'logᵦ', insert: 'logb(', aria: 'Logarithm base b logb(x, b)' },
   { label: 'e', insert: 'e', aria: 'Euler constant e' },
   { label: 'φ', insert: 'phi', aria: 'Golden ratio' },
-  { label: 'mod', insert: '%', aria: 'Modulo' },
 ];
 
 const NUM_KEYS: Array<{ label: string; action: string; kind: 'num' | 'op' | 'danger' | 'eq' }> = [
@@ -387,7 +405,7 @@ export function renderCalculatorView(
           <div class="flex items-baseline gap-2.5 flex-wrap">
             <span class="text-xs text-[var(--text-muted)]">Total Digits</span>
             <strong class="font-mono text-2xl sm:text-3xl font-bold tabular-nums tracking-tight" data-testid="total-digits" style="color:var(--accent)">${formatDigitCount(r.totalDigits)}</strong>
-            <span class="text-xs text-[var(--text-muted)] font-mono">· ${r.isExact ? 'Exact' : 'Scientific'} · ${formatDurationShort(r.elapsedMs)}</span>
+            <span class="text-xs text-[var(--text-muted)] font-mono">· ${r.isScientificTower ? 'Scientific Tower (Approx)' : r.isExact ? 'Exact Result' : 'Approximate'} · ${formatDurationShort(r.elapsedMs)}</span>
           </div>
           <span class="text-[11px] text-[var(--text-muted)] font-mono">${escapeHtml(r.method)}</span>
         </div>
@@ -469,8 +487,20 @@ export function renderCalculatorView(
       <!-- Left Column: Expression + Keypad -->
       <section class="lg:col-span-6 flex flex-col gap-4" aria-label="Calculator keypad">
         <div class="surface-card p-4 flex flex-col gap-3">
-          <div class="flex items-center justify-between gap-2 text-xs">
-            <div class="flex items-center gap-2 min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+              <div class="inline-flex p-0.5 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)]" role="group" aria-label="Calculator mode">
+                <button
+                  type="button"
+                  data-calc-mode="standard"
+                  class="px-2 py-0.5 rounded text-[11px] font-semibold ${state.calcMode === 'standard' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-muted)]'}"
+                >Std</button>
+                <button
+                  type="button"
+                  data-calc-mode="scientific"
+                  class="px-2 py-0.5 rounded text-[11px] font-semibold ${state.calcMode === 'scientific' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-muted)]'}"
+                >Sci</button>
+              </div>
               <button
                 type="button"
                 data-toggle-angle
@@ -478,13 +508,15 @@ export function renderCalculatorView(
                 aria-label="Toggle angle mode"
               >${state.angleMode}</button>
               <label class="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)] shrink-0">
-                <span>Precision</span>
+                <span>Prec</span>
                 <select data-precision-select class="bg-[var(--bg-elevated)] border border-[var(--border)] rounded-md px-1.5 py-1 text-[var(--text)] font-mono text-[11px]">
                   <option value="50" ${state.precision === 50 ? 'selected' : ''}>50</option>
                   <option value="100" ${state.precision === 100 ? 'selected' : ''}>100</option>
                   <option value="250" ${state.precision === 250 ? 'selected' : ''}>250</option>
                   <option value="500" ${state.precision === 500 ? 'selected' : ''}>500</option>
                   <option value="1000" ${state.precision === 1000 ? 'selected' : ''}>1,000</option>
+                  <option value="2000" ${state.precision === 2000 ? 'selected' : ''}>2,000</option>
+                  <option value="5000" ${state.precision === 5000 ? 'selected' : ''}>5,000</option>
                 </select>
               </label>
               ${
@@ -494,6 +526,22 @@ export function renderCalculatorView(
               }
             </div>
             <button type="button" data-calc-clear-expr class="text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] shrink-0">Clear</button>
+          </div>
+
+          <!-- Memory Register Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-1.5" aria-label="Memory controls">
+            <div class="flex items-center gap-1">
+              ${(['MC', 'MR', 'M+', 'M-', 'MS'] as const)
+                .map(
+                  (m) => `<button type="button" data-mem-action="${m}" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)] hover:border-[var(--accent)] font-mono text-[11px] font-semibold min-h-[28px]">${m}</button>`,
+                )
+                .join('')}
+            </div>
+            ${
+              state.memoryValue
+                ? `<span class="text-[11px] font-mono text-[var(--accent)] truncate max-w-[160px]" data-testid="memory-indicator">M: ${escapeHtml(state.memoryValue.length > 14 ? `${state.memoryValue.slice(0, 12)}…` : state.memoryValue)}</span>`
+                : `<span class="text-[10px] font-mono text-[var(--text-muted)]">M: empty</span>`
+            }
           </div>
 
           <div class="lcd-screen p-3">
@@ -521,18 +569,22 @@ export function renderCalculatorView(
             ).join('')}
           </div>
 
-          <!-- Scientific Row -->
-          <div class="grid grid-cols-5 gap-1.5" aria-label="Scientific functions">
-            ${SCI_KEYS.map(
-              (k) => `
-              <button
-                type="button"
-                data-insert="${escapeHtml(k.insert)}"
-                aria-label="${escapeHtml(k.aria ?? k.label)}"
-                class="calc-key calc-key-fn font-mono min-h-[40px] ${k.label === 'ANS' && state.ansAvailable ? 'text-[var(--accent)] border-[var(--accent)]/40' : ''}"
-              >${escapeHtml(k.label)}</button>`,
-            ).join('')}
-          </div>
+          <!-- Scientific Row (expanded in Scientific mode) -->
+          ${
+            state.calcMode === 'scientific'
+              ? `<div class="grid grid-cols-5 gap-1.5" aria-label="Scientific functions">
+                  ${SCI_KEYS.map(
+                    (k) => `
+                    <button
+                      type="button"
+                      data-insert="${escapeHtml(k.insert)}"
+                      aria-label="${escapeHtml(k.aria ?? k.label)}"
+                      class="calc-key calc-key-fn font-mono min-h-[38px] text-[11px] ${k.label === 'ANS' && state.ansAvailable ? 'text-[var(--accent)] border-[var(--accent)]/40' : ''}"
+                    >${escapeHtml(k.label)}</button>`,
+                  ).join('')}
+                </div>`
+              : ''
+          }
 
           <!-- Core Numeric Keypad -->
           <div class="grid grid-cols-4 gap-2" aria-label="Number keypad">
@@ -568,8 +620,39 @@ export function renderCalculatorView(
             ${historyHtml}
           </div>
         </div>
+
+        <div class="surface-card p-4 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold">AI Assistant &amp; ApexNova Apps</h2>
+              <p class="text-[11px] text-[var(--text-muted)]">Solve word problems, chat, or launch companion apps.</p>
+            </div>
+            <button
+              type="button"
+              data-calc-open-ai
+              class="btn-accent px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[34px]"
+            >
+              ${icons.sparkles}<span>Open AI Assistant</span>
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            ${APEXNOVA_APPS.map(
+              (app) => `
+              <a
+                href="${escapeHtml(app.url)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-3 py-2 rounded-lg bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--accent)] transition-colors flex items-center justify-between gap-2 text-xs min-w-0"
+              >
+                <span class="font-medium truncate">${escapeHtml(app.name)}</span>
+                <span class="text-[var(--text-muted)] shrink-0">${icons.externalLink}</span>
+              </a>`,
+            ).join('')}
+          </div>
+        </div>
       </section>
     </div>
+    <div data-calc-ad-slot class="mt-4" hidden></div>
   `;
 
   // Wire events
@@ -652,12 +735,27 @@ export function renderCalculatorView(
     actions.onToggleAngleMode();
   });
 
+  container.querySelectorAll<HTMLButtonElement>('[data-calc-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.click();
+      actions.onSetCalcMode(btn.dataset.calcMode as CalcMode);
+    });
+  });
+
+  container.querySelectorAll<HTMLButtonElement>('[data-mem-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sound.click();
+      actions.onMemoryAction(btn.dataset.memAction as 'MC' | 'MR' | 'M+' | 'M-' | 'MS');
+    });
+  });
+
   container.querySelector<HTMLSelectElement>('[data-precision-select]')?.addEventListener('change', (e) => {
     actions.onPrecisionChange(Number((e.target as HTMLSelectElement).value));
   });
 
   container.querySelector('[data-calc-cancel]')?.addEventListener('click', () => actions.onCancel());
   container.querySelector('[data-calc-play]')?.addEventListener('click', () => actions.onOpenArcade());
+  container.querySelector('[data-calc-open-ai]')?.addEventListener('click', () => actions.onOpenAIAssistant());
   container.querySelector('[data-calc-download]')?.addEventListener('click', () => {
     if (downloadLocked) actions.onOpenUpgrade();
     else actions.onDownloadFull();
@@ -736,4 +834,10 @@ export function renderCalculatorView(
     });
   });
   container.querySelector('[data-history-clear]')?.addEventListener('click', () => actions.onClearHistory());
+
+  // Non-obstructive Web-only ad slot strictly below the calculator (hidden during active calculations or for Pro/Founder)
+  mountAdSlot(container.querySelector<HTMLElement>('[data-calc-ad-slot]'), 'calculator-footer', {
+    isComputing: state.running,
+    isProOrFounder: state.isProOrFounder,
+  });
 }

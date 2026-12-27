@@ -1,4 +1,4 @@
-import { AI_PROVIDERS, AI_SOLVER_EXAMPLES, APEXNOVA_AI_URL } from '../constants';
+import { AI_PROVIDERS, AI_SOLVER_EXAMPLES, APEXNOVA_AI_URL, APEXNOVA_APPS } from '../constants';
 import type {
   AIChatMessage,
   AISolverMode,
@@ -115,6 +115,26 @@ export function renderAISolverView(
         </button>
       </div>
     </div>
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" aria-label="ApexNova ecosystem apps">
+      ${APEXNOVA_APPS.map(
+        (app) => `
+        <a
+          href="${escapeHtml(app.url)}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="surface-card p-3.5 flex items-center justify-between gap-3 hover:border-[var(--accent)] transition-colors"
+        >
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold truncate">${escapeHtml(app.name)}</span>
+              <span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[var(--accent-soft)] shrink-0" style="color:var(--accent)">${escapeHtml(app.badge)}</span>
+            </div>
+            <p class="text-[11px] text-[var(--text-muted)] truncate mt-0.5">${escapeHtml(app.subtitle)}</p>
+          </div>
+          <span class="text-[var(--text-muted)] shrink-0">${icons.externalLink}</span>
+        </a>`,
+      ).join('')}
+    </div>
   `;
 
   let bodyHtml = '';
@@ -147,7 +167,11 @@ export function renderAISolverView(
                       m.role === 'user'
                         ? 'bg-[var(--accent)] text-[var(--accent-fg)] rounded-br-sm'
                         : 'bg-[var(--bg)] border border-[var(--border)] rounded-bl-sm'
-                    }">${escapeHtml(m.content)}</div>
+                    }">${
+                      m.role === 'assistant'
+                        ? `<div class="text-[9px] font-mono uppercase tracking-wider text-amber-300/90 mb-1">AI-Generated Explanation — verify numeric claims in Calculator</div>`
+                        : ''
+                    }${escapeHtml(m.content)}</div>
                     ${
                       m.role === 'assistant'
                         ? `<div class="flex flex-wrap items-center gap-1.5 px-1">
@@ -288,7 +312,10 @@ export function renderAISolverView(
                     ? `
                   <div class="flex flex-col gap-4">
                     <div class="lcd-screen p-3.5 flex flex-col gap-2">
-                      <span class="text-[11px] opacity-75">Exact Formula</span>
+                      <div class="flex items-center justify-between gap-2 text-[10px] font-mono">
+                        <span class="opacity-75">Suggested Formula</span>
+                        <span class="text-amber-300">AI Suggestion · Verify in Engine</span>
+                      </div>
                       <code class="font-mono text-base font-semibold break-all" data-testid="ai-formula">${escapeHtml(state.output.formula)}</code>
                     </div>
                     <p class="text-xs text-[var(--text)] leading-relaxed">${escapeHtml(state.output.explanation)}</p>
@@ -322,7 +349,7 @@ export function renderAISolverView(
     <div class="flex flex-col gap-4 max-w-6xl mx-auto">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="font-display text-2xl font-bold tracking-tight">ApexNova AI &amp; Math Solver</h2>
+          <h2 class="font-display text-2xl font-bold tracking-tight">AI Assistant &amp; Math Solver</h2>
           <p class="text-xs text-[var(--text-muted)]">Translate English to exact formulas, chat with the AI math tutor, or explain giant calculated numbers.</p>
         </div>
         ${modeTabsHtml}

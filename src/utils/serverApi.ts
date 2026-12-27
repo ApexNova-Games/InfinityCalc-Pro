@@ -277,3 +277,83 @@ export async function chatViaServerAI(
     provider: data.provider || 'ApexNova Server AI',
   };
 }
+
+export interface FounderAnalyticsPayload {
+  ok: boolean;
+  range: string;
+  totals: { visits: number; pageViews: number; uniqueDays: number };
+  daily: Array<{ day: string; visits: number; pageViews: number }>;
+  modes: Record<string, number>;
+  mathlabTools: Record<string, number>;
+  sources: Record<string, number>;
+  rewards: { viewed: number; optedIn: number; declined: number; granted: number };
+  adsenseReporting: { connected: boolean; publisherId: string; note: string };
+  rewardedProvider: { webhookConfigured: boolean; note: string };
+}
+
+export async function fetchFounderAnalytics(
+  range: '7d' | '30d' | 'all' = '30d',
+): Promise<FounderAnalyticsPayload | null> {
+  if (!founderBearerToken) return null;
+  try {
+    const res = await fetch(`/api/founder/analytics?range=${encodeURIComponent(range)}`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as FounderAnalyticsPayload;
+    return data.ok ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchRewardsCatalog() {
+  const res = await fetch('/api/rewards/catalog');
+  return (await res.json()) as {
+    ok: boolean;
+    catalog: import('../rewards/catalog').RewardDefinition[];
+    rewardedProviderConfigured: boolean;
+    providerName: string;
+    honestyNote: string;
+  };
+}
+
+export async function fetchRewardsEntitlements(userKey: string) {
+  const res = await fetch(`/api/rewards/entitlements?userKey=${encodeURIComponent(userKey)}`);
+  return (await res.json()) as {
+    ok: boolean;
+    entitlements: import('../rewards/catalog').RewardEntitlement[];
+  };
+}
+
+export async function fetchRewardsHistory(userKey: string) {
+  const res = await fetch(`/api/rewards/history?userKey=${encodeURIComponent(userKey)}`);
+  return (await res.json()) as {
+    ok: boolean;
+    history: import('../rewards/catalog').RewardHistoryEntry[];
+  };
+}
+
+export async function startRewardRequest(userKey: string, rewardId: string) {
+  const res = await fetch('/api/rewards/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userKey, rewardId }),
+  });
+  return (await res.json()) as {
+    ok: boolean;
+    nonce?: string;
+    providerReady?: boolean;
+    message?: string;
+    error?: string;
+  };
+}
+
+export async function declineRewardRequest(userKey: string, rewardId: string) {
+  await fetch('/api/rewards/decline', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ userKey, rewardId }),
+  }).catch(() => {});
+}
+

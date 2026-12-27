@@ -83,66 +83,76 @@
 
       <div class="summary">
         <div class="card">
-          <span class="tag tag-ok">No Tracking</span>
-          <p>Zero ads, zero Google Analytics, zero advertising cookies, and zero selling or renting of personal information.</p>
+          <span class="tag tag-warn">Web-Only Ads &amp; Consent</span>
+          <p>Android, iOS, and itch.io builds contain zero ad code. On the Web edition, Google AdSense (<code>ca-pub-3576465233830947</code>) only activates after you accept in the consent banner.</p>
         </div>
         <div class="card">
-          <span class="tag tag-ok">Local Math</span>
-          <p>Calculations, digit searches, mini-games, themes, history, and uploaded wallpaper images stay on your device.</p>
+          <span class="tag tag-ok">Local Math &amp; Private Inputs</span>
+          <p>Calculations, graphing formulas, matrices, digit searches, mini-games, history, and wallpapers stay on your device. We never log your math expressions.</p>
         </div>
         <div class="card">
-          <span class="tag tag-warn">Optional Server Calls</span>
-          <p>Only AI prompts, checkout UTR submissions, and Founder sign-in requests are sent to this app's backend server.</p>
+          <span class="tag tag-warn">Optional Server Features</span>
+          <p>Only AI prompts, checkout UTR submissions, optional anonymous feature counts, rewarded-perk checks, and Founder sign-in touch the server.</p>
         </div>
       </div>
 
       <h2>1. Data That Stays Strictly on Your Device</h2>
       <ul>
-        <li><strong>Calculations &amp; history:</strong> Expressions, results, pinned items, and <code>ANS</code> memory are processed in a local browser Web Worker and saved in your browser's <code>localStorage</code>.</li>
-        <li><strong>Appearance &amp; personalization:</strong> Theme choices, accent colors, keypad shapes, sound preferences, profile display name, status bio, and custom wallpaper photos you upload are stored locally in your browser.</li>
+        <li><strong>Calculations &amp; history:</strong> Expressions, results, pinned items, memory registers (<code>M</code> / <code>ANS</code>), graphing curves, matrices, and stats datasets run locally inside your browser and save in <code>localStorage</code>.</li>
+        <li><strong>Appearance &amp; personalization:</strong> Theme choices, accent colors, keypad shapes, sound preferences, consent choice, profile display name, status bio, and custom wallpaper photos stay locally in your browser.</li>
         <li><strong>Mini-game high scores:</strong> Arcade scores stay inside your browser's local storage.</li>
         <li><strong>Offline AI Translator:</strong> The "Translate Offline" button parses math word problems locally without touching the internet.</li>
         <li><strong>BYOK API keys:</strong> Any API key you enter in Settings is saved only in your browser's <code>localStorage</code>. You can erase it anytime using the <strong>Clear Key</strong> button.</li>
       </ul>
 
-      <h2>2. Data Sent to Cloud Services (Only When You Use These Features)</h2>
+      <h2>2. Web-Only Advertising &amp; Privacy-Safe Analytics</h2>
       <ul>
-        <li><strong>Optional Google Sign-In &amp; Cloud Sync (Firebase):</strong> If you choose <em>Continue with Google</em>, Firebase Authentication handles sign-in and stores your verified email, display name, optional photo URL, synced preferences, and recent calculation summaries in owner-only Firestore documents so they appear across devices. You can use <strong>Guest Mode</strong> anytime without signing in, and you can delete your cloud data right inside the Account modal.</li>
-        <li><strong>AI Solver &amp; ApexNova AI Chat:</strong> When you send a question using the server AI option, your prompt text (and recent chat messages in that session) is sent to our backend and forwarded to the configured AI provider (such as Google Gemini, OpenRouter, or OpenAI) to generate a response.</li>
+        <li><strong>Google AdSense (Web Build Only):</strong> The Web edition includes the official Google AdSense loader for publisher <code>ca-pub-3576465233830947</code>. It is completely excluded at build time from Android (Google Play), iOS (App Store), and itch.io bundles. Ads are never placed inside calculator buttons, results, active calculations, or account/security/payment screens.</li>
+        <li><strong>Consent Controls:</strong> On your first visit on the Web edition, you can choose <em>Accept &amp; Enable</em> or <em>Essential Only</em>. When set to <em>Essential Only</em>, optional ad slots and aggregate usage pings remain disabled.</li>
+        <li><strong>Aggregate Feature Counts (Zero Math Logging):</strong> When enabled, the app sends coarse aggregate counts (page views, hashed per-tab session ID, calculator mode, Math Lab tool name, coarse referrer category, and reward funnel totals) to <code>.data/analytics-state.json</code>. It never sends raw math expressions, history, emails, or IP addresses to analytics.</li>
+        <li><strong>Rewarded Perks &amp; Verification:</strong> Optional rewarded perks are strictly non-monetary calculator perks. The supplied AdSense display library does not run rewarded ads; rewarded web completions require an approved external provider (such as Google Ad Manager GPT Rewarded Ads) and server-side HMAC webhook verification (<code>REWARD_WEBHOOK_SECRET</code>).</li>
+      </ul>
+
+      <h2>3. Data Sent to Cloud Services (Only When You Use These Features)</h2>
+      <ul>
+        <li><strong>Optional Google Sign-In &amp; Cloud Sync (Firebase &amp; PostgreSQL):</strong> If you choose <em>Continue with Google</em>, Firebase Authentication handles sign-in and stores your verified email, display name, optional photo URL, synced preferences, recent calculation summaries, and Workspace export log records for your account so they appear across devices. You can use <strong>Guest Mode</strong> anytime without signing in, and you can delete your Firestore cloud data right inside the Account modal.</li>
+        <li><strong>Google Workspace Hub (Only When Connected):</strong> If you explicitly connect Google Workspace (Drive, Picker, Docs, Sheets, Slides, Forms, Gmail, Calendar, Tasks, Chat, Meet, Contacts, or Classroom), the OAuth access token is held strictly in browser tab memory (never written to <code>localStorage</code> or cookies) and cleared automatically when you disconnect, sign out, or refresh. Every create, send, or delete action shows an in-app confirmation prompt before executing. Google Keep API is restricted by Google to Enterprise accounts and is not requested.</li>
+        <li><strong>AI Assistant &amp; ApexNova AI Chat:</strong> When you send a question using the server AI option, your prompt text (and recent chat messages in that session) is sent to our backend and forwarded to the configured AI provider (such as Google Gemini, OpenRouter, or OpenAI) to generate a response.</li>
         <li><strong>User-supplied Gemini BYOK keys:</strong> To keep Gemini API calls off the browser, if you test or use your own Gemini key, it is sent over HTTPS to our server endpoint solely to run that single request against Google's API. Our server does <strong>not</strong> log, save, or reuse your personal key.</li>
         <li><strong>Checkout &amp; payment references:</strong> If you submit a UPI transaction reference (UTR), promo/license code, or native unlock record, we store the submitted name, optional email, plan, edition, payment method, amount, reference string, timestamp, and approval status in the app's server-side ledger file (<code>.data/founder-state.json</code>) so the founder can verify and manage unlocks.</li>
-        <li><strong>Rate limiting:</strong> For guest AI requests, the server tracks request counts per IP address in temporary memory to prevent abuse. This counter is not persisted to disk and resets when the server restarts.</li>
+        <li><strong>Rate limiting:</strong> For guest AI and analytics requests, the server tracks request counts per IP address in temporary memory to prevent abuse. This counter is not persisted to disk and resets when the server restarts.</li>
         <li><strong>Founder Console authentication:</strong> Owner sign-in tokens are kept strictly in browser memory (never written to <code>localStorage</code> or cookies) and clear when you refresh or sign out.</li>
       </ul>
 
-      <h2>3. Third-Party Services</h2>
+      <h2>4. Third-Party Services</h2>
       <ul>
+        <li><strong>Google AdSense (Web Only, With Consent):</strong> Google and its partners may use cookies or local signals under Google's own advertising privacy policies to serve or measure display ads on the Web edition. Manage Google ad preferences at <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">adssettings.google.com</a>.</li>
         <li><strong>AI Providers:</strong> Requests sent through server AI or BYOK are processed by Google (Gemini API), OpenRouter, or OpenAI under their respective privacy policies. Do not paste sensitive passwords, bank details, or private personal information into AI prompts.</li>
         <li><strong>Google Fonts:</strong> Pages request font stylesheets from <code>fonts.googleapis.com</code> and <code>fonts.gstatic.com</code>, which may receive your standard IP address and browser user-agent as part of fetching fonts.</li>
-        <li><strong>External Links:</strong> If you choose to click links to ApexNova AI (<code>https://apexnova-ai.ai.studio/app</code>), UPI apps, or API key portals (Google AI Studio, OpenAI, OpenRouter), those services operate under their own privacy policies.</li>
+        <li><strong>External Links:</strong> Links to ApexNova AI (<code>https://apexnova-ai.ai.studio</code>), ApexNova Music (<code>https://apexnova-music.ai.studio</code>), Singapore AI (<code>https://singapore-ai.ai.studio</code>), UPI apps, or API key portals operate under their own privacy policies.</li>
       </ul>
 
-      <h2>4. What We Do Not Do</h2>
+      <h2>5. What We Do Not Do</h2>
       <ul>
-        <li>We do <strong>not</strong> run ads or behavioral tracking.</li>
-        <li>We do <strong>not</strong> sell, rent, or trade user data to brokers.</li>
-        <li>We do <strong>not</strong> silently upload your calculator expressions or files.</li>
-        <li>We do <strong>not</strong> guarantee absolute uptime or permanent storage on free preview hosting environments.</li>
+        <li>We do <strong>not</strong> include AdSense or third-party ad SDKs inside Android, iOS, or itch.io builds.</li>
+        <li>We do <strong>not</strong> sell, rent, or trade personal user data to brokers.</li>
+        <li>We do <strong>not</strong> log or upload your private math expressions to analytics.</li>
+        <li>We do <strong>not</strong> grant fake rewards or fabricate traffic/revenue metrics.</li>
       </ul>
 
-      <h2>5. Your Choices &amp; Data Deletion</h2>
+      <h2>6. Your Choices &amp; Data Deletion</h2>
       <ul>
         <li>To delete all local data (history, themes, wallpaper, high scores, and BYOK keys), clear site data for this domain in your browser settings.</li>
         <li>To remove a specific BYOK key immediately, tap <strong>Clear Key</strong> in Settings.</li>
         <li>To request deletion or correction of a checkout/UTR record stored on the server, email <a href="mailto:khamesravansh@gmail.com">khamesravansh@gmail.com</a> with your reference code or email used during submission.</li>
       </ul>
 
-      <h2>6. Children's Privacy</h2>
+      <h2>7. Children's Privacy</h2>
       <p>
         InfinityCalc Pro is a general-purpose math and educational utility. We do not knowingly collect personal information from children under 13 outside of voluntary support emails or checkout submissions made by a parent/guardian.
       </p>
 
-      <h2>7. Updates &amp; Contact</h2>
+      <h2>8. Updates &amp; Contact</h2>
       <p>
         If the way InfinityCalc Pro handles data changes (for example, adding accounts or cloud sync in the future), we will update this page and the "Last Updated" date before making those changes active. Questions? Contact <a href="mailto:khamesravansh@gmail.com">khamesravansh@gmail.com</a>.
       </p>

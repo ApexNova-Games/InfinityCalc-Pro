@@ -1,0 +1,30 @@
+{
+  "days": {
+    "2026-12-27": {
+      "visits": 1,
+      "pageViews": 5,
+      "uniqueSessionHashes": [
+        "adafee0b3c760a41"
+      ],
+      "modes": {
+        "calculator": 2,
+        "scientific": 2,
+        "math-lab": 2,
+        "rewards": 1
+      },
+      "mathlabTools": {
+        "equations": 1,
+        "units": 1
+      },
+      "sources": {
+        "direct": 1
+      },
+      "rewards": {
+        "viewed": 1,
+        "optedIn": 0,
+        "declined": 0,
+        "granted": 0
+      }
+    }
+  }
+}

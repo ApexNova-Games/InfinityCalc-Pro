@@ -143,14 +143,14 @@ service cloud.firestore {
         && data.iconId.size() <= 32
         && data.iconId.matches('^[a-z0-9\\-]+$')
         && data.keyShape is string
-        && data.keyShape in ['rounded', 'pill', 'terminal', 'glass']
+        && data.keyShape in ['rounded', 'pill', 'sharp', 'glass']
         && data.accentOverride is string
         && data.accentOverride.size() <= 20
         && data.accentOverride.matches('^(#[0-9a-fA-F]{3,8}|)$')
         && data.fontStyle is string
-        && data.fontStyle in ['modern', 'technical', 'editorial', 'compact']
+        && data.fontStyle in ['modern', 'editorial', 'terminal', 'soft']
         && data.keyDensity is string
-        && data.keyDensity in ['cozy', 'balanced', 'compact']
+        && data.keyDensity in ['compact', 'comfortable', 'xl']
         && data.soundPack is string
         && data.soundPack in ['soft', 'silent', 'mechanical', 'casio', 'bubble']
         && data.createdAt is timestamp

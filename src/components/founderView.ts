@@ -1,9 +1,10 @@
 import { APEXNOVA_AI_URL, DEFAULT_FOUNDER_EMAIL } from '../constants';
 import type { FounderStatus, ServerPublicConfig } from '../types';
-import type { RevenueLedger, SubscriberRecord } from '../utils/serverApi';
+import type { FounderAnalyticsPayload, RevenueLedger, SubscriberRecord } from '../utils/serverApi';
 import { escapeHtml } from '../utils/format';
 import { sound } from '../utils/audio';
 import { icons } from './icons';
+import { renderFounderAnalyticsPanel } from './analyticsView';
 
 export interface FounderViewState {
   serverConfig: ServerPublicConfig | null;
@@ -17,6 +18,9 @@ export interface FounderViewState {
   aiTestResult: { ok: boolean; message: string } | null;
   searchQuery: string;
   statusFilter: 'all' | 'active' | 'pending' | 'revoked';
+  subTab: 'revenue' | 'analytics';
+  analytics: FounderAnalyticsPayload | null;
+  analyticsRange: '7d' | '30d' | 'all';
 }
 
 export interface FounderViewActions {
@@ -42,6 +46,8 @@ export interface FounderViewActions {
   onExportCsv: () => void;
   onCopyText: (val: string, label: string) => void;
   onOpenPersonalize: () => void;
+  onSubTabChange: (tab: 'revenue' | 'analytics') => void;
+  onAnalyticsRangeChange: (range: '7d' | '30d' | 'all') => void;
 }
 
 const PLAN_LABELS: Record<SubscriberRecord['plan'], string> = {
@@ -175,6 +181,14 @@ export function renderFounderView(
 
       ${state.message ? `<div class="p-3 rounded-xl bg-emerald-500/15 text-emerald-300 text-xs font-medium">${escapeHtml(state.message)}</div>` : ''}
       ${state.error ? `<div class="p-3 rounded-xl bg-[var(--key-danger)] text-[var(--key-danger-fg)] text-xs font-medium">${escapeHtml(state.error)}</div>` : ''}
+
+      <div class="inline-flex p-1 rounded-xl bg-[var(--surface)] border border-[var(--border)] gap-1 w-fit">
+        <button type="button" data-f-subtab="revenue" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold ${state.subTab === 'revenue' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-muted)]'}">Revenue &amp; Subscribers</button>
+        <button type="button" data-f-subtab="analytics" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 ${state.subTab === 'analytics' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-muted)]'}">${icons.barChart}<span>Web Analytics &amp; Ads</span></button>
+      </div>
+
+      ${state.subTab === 'analytics' ? `<div data-f-analytics-host></div>` : ''}
+      <div class="${state.subTab === 'analytics' ? 'hidden' : 'flex flex-col gap-5'}">
 
       <!-- Real Revenue & Subscriber KPIs -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -398,8 +412,27 @@ export function renderFounderView(
           </section>
         </div>
       </div>
+      </div>
     </div>
   `;
+
+  container.querySelectorAll<HTMLButtonElement>('[data-f-subtab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      actions.onSubTabChange(btn.dataset.fSubtab as 'revenue' | 'analytics');
+    });
+  });
+
+  if (state.subTab === 'analytics') {
+    const host = container.querySelector<HTMLElement>('[data-f-analytics-host]');
+    if (host) {
+      renderFounderAnalyticsPanel(
+        state.analytics,
+        state.analyticsRange,
+        actions.onAnalyticsRangeChange,
+        host,
+      );
+    }
+  }
 
   container.querySelector('[data-f-personalize]')?.addEventListener('click', () => actions.onOpenPersonalize());
   container.querySelector('[data-f-refresh]')?.addEventListener('click', () => actions.onRefresh());

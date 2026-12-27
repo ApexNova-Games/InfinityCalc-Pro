@@ -137,5 +137,16 @@
     </div>
     <div id="root"></div>
     <script type="module" src="/src/index.ts"></script>
+    <script>
+      window.setTimeout(function () {
+        var el = document.getElementById('app-loader');
+        if (el) {
+          el.classList.add('is-hidden');
+          window.setTimeout(function () {
+            if (el.parentNode) el.parentNode.removeChild(el);
+          }, 500);
+        }
+      }, 3500);
+    </script>
   </body>
 </html>

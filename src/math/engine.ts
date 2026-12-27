@@ -6,6 +6,8 @@ export interface EngineOptions {
   precision?: number;
   previewLimit?: number;
   ansValue?: string;
+  memValue?: string;
+  timeoutMs?: number;
   onProgress?: (phase: string, percent?: number) => void;
   shouldCancel?: () => boolean;
 }
@@ -29,10 +31,15 @@ const CHUDNOVSKY_C3_OVER_24 = 10939058860032000n;
 const CHUDNOVSKY_A = 13591409n;
 const CHUDNOVSKY_B = 545140134n;
 
-/** Throw when user requested cancellation inside a background worker loop. */
+let activeDeadlineMs = 0;
+
+/** Throw when user requested cancellation or calculation exceeded safe timeout. */
 function checkCancel(opts: EngineOptions): void {
   if (opts.shouldCancel && opts.shouldCancel()) {
     throw new Error('Calculation cancelled by user.');
+  }
+  if (activeDeadlineMs > 0 && performance.now() > activeDeadlineMs) {
+    throw new Error('Calculation exceeded safe time limit and was stopped. Try a smaller input or lower precision.');
   }
 }
 
@@ -441,13 +448,17 @@ function tokenize(input: string): Token[] {
   const tokens: Token[] = [];
   let i = 0;
   const s = input
-    .replaceAll(',', '')
     .replaceAll('×', '*')
     .replaceAll('÷', '/')
     .replaceAll('−', '-')
     .replaceAll('π', 'pi')
     .replaceAll('φ', 'phi')
     .replaceAll('√', 'sqrt');
+
+  const MULTI_ARG_FNS = new Set([
+    'gcd', 'lcm', 'nroot', 'logb', 'choose', 'ncr', 'perm', 'npr', 'modpow', 'pow',
+  ]);
+  const parenStack: Array<string | null> = [];
 
   while (i < s.length) {
     const ch = s[i];
@@ -457,8 +468,12 @@ function tokenize(input: string): Token[] {
     }
     if (/[0-9.]/.test(ch)) {
       let num = '';
-      while (i < s.length && /[0-9.]/.test(s[i])) {
-        num += s[i++];
+      const inMultiArg = parenStack[parenStack.length - 1] !== null && parenStack.length > 0;
+      while (i < s.length && (/[0-9.]/.test(s[i]) || (!inMultiArg && s[i] === ','))) {
+        if (s[i] !== ',') {
+          num += s[i];
+        }
+        i++;
       }
       // Scientific notation e.g. 1.5e20
       if (i < s.length && (s[i] === 'e' || s[i] === 'E')) {
@@ -479,11 +494,15 @@ function tokenize(input: string): Token[] {
       continue;
     }
     if (ch === '(') {
+      const prev = tokens[tokens.length - 1];
+      const fnName = prev?.type === 'IDENT' && MULTI_ARG_FNS.has(prev.value) ? prev.value : null;
+      parenStack.push(fnName);
       tokens.push({ type: 'LPAREN', value: ch });
       i++;
       continue;
     }
     if (ch === ')') {
+      if (parenStack.length > 0) parenStack.pop();
       tokens.push({ type: 'RPAREN', value: ch });
       i++;
       continue;
@@ -506,7 +525,34 @@ function tokenize(input: string): Token[] {
     throw new Error(`Unexpected character "${ch}" in expression.`);
   }
   tokens.push({ type: 'EOF', value: '' });
-  return tokens;
+
+  // Insert implicit multiplication tokens (e.g. 2pi, 2(3+4), (2+3)(4+5), 3sqrt(9))
+  const KNOWN_FNS = new Set([
+    'pi', 'fib', 'fact', 'factorial', 'choose', 'ncr', 'perm', 'npr', 'modpow',
+    'gcd', 'lcm', 'isprime', 'sqrt', 'cbrt', 'nroot', 'abs', 'ln', 'log', 'log10',
+    'log2', 'logb', 'exp', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan',
+    'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh', 'pow', 'floor', 'ceil',
+    'round', 'trunc', 'sign',
+  ]);
+  const expanded: Token[] = [];
+  for (let idx = 0; idx < tokens.length; idx++) {
+    const cur = tokens[idx];
+    if (expanded.length > 0 && cur.type !== 'EOF') {
+      const prev = expanded[expanded.length - 1];
+      const prevIsValue =
+        prev.type === 'NUMBER' ||
+        prev.type === 'RPAREN' ||
+        prev.type === 'BANG' ||
+        (prev.type === 'IDENT' && !KNOWN_FNS.has(prev.value));
+      const curStartsValue =
+        cur.type === 'NUMBER' || cur.type === 'IDENT' || cur.type === 'LPAREN';
+      if (prevIsValue && curStartsValue) {
+        expanded.push({ type: 'OP', value: '*' });
+      }
+    }
+    expanded.push(cur);
+  }
+  return expanded;
 }
 
 type EvalVal =
@@ -689,7 +735,7 @@ function makeFactorialResult(arg: EvalVal, isDouble: boolean, opts: EngineOption
 
 function parseAndEvaluate(expression: string, opts: EngineOptions): EvalVal {
   const angleMode = opts.angleMode ?? 'RAD';
-  const precision = Math.max(20, Math.min(2000, opts.precision ?? 100));
+  const precision = Math.max(20, Math.min(5000, opts.precision ?? 100));
   Decimal.set({ precision });
 
   const tokens = tokenize(expression);
@@ -828,6 +874,7 @@ function parseAndEvaluate(expression: string, opts: EngineOptions): EvalVal {
       // Constants (no parentheses)
       if (peek().type !== 'LPAREN') {
         if (name === 'pi') return { kind: 'dec', val: Decimal.acos(-1), method: 'Decimal.js Constant' };
+        if (name === 'tau') return { kind: 'dec', val: Decimal.acos(-1).mul(2), method: 'Decimal.js Constant' };
         if (name === 'e') return { kind: 'dec', val: new Decimal(1).exp(), method: 'Decimal.js Constant' };
         if (name === 'phi') {
           return {
@@ -835,6 +882,19 @@ function parseAndEvaluate(expression: string, opts: EngineOptions): EvalVal {
             val: new Decimal(1).plus(new Decimal(5).sqrt()).div(2),
             method: 'Decimal.js Constant',
           };
+        }
+        if (name === 'mem' || name === 'm') {
+          const rawMem = opts.memValue?.trim();
+          if (!rawMem) {
+            throw new Error('Memory register M is empty. Store a value with MS or M+ first.');
+          }
+          if (/^-?\d+$/.test(rawMem)) {
+            return { kind: 'big', val: BigInt(rawMem), method: 'Memory Register M (BigInt)' };
+          }
+          if (/^-?\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(rawMem)) {
+            return { kind: 'dec', val: new Decimal(rawMem), method: 'Memory Register M (Decimal)' };
+          }
+          throw new Error('Stored memory value cannot be evaluated directly.');
         }
         if (name === 'ans') {
           const rawAns = opts.ansValue?.trim();
@@ -984,32 +1044,184 @@ function parseAndEvaluate(expression: string, opts: EngineOptions): EvalVal {
           }
           return { kind: 'dec', val: d.exp(), method: 'Decimal.js High Precision' };
         }
-        case 'sin':
+        case 'gcd': {
+          if (args.length !== 2) throw new Error('gcd(a, b) expects 2 integer arguments.');
+          if (args[0].kind !== 'big' || args[1].kind !== 'big') {
+            throw new Error('gcd(a, b) requires exact integer arguments.');
+          }
+          let x = args[0].val < 0n ? -args[0].val : args[0].val;
+          let y = args[1].val < 0n ? -args[1].val : args[1].val;
+          while (y !== 0n) {
+            const t = x % y;
+            x = y;
+            y = t;
+          }
+          return { kind: 'big', val: x, method: 'Euclidean BigInt GCD (Exact)' };
+        }
+        case 'lcm': {
+          if (args.length !== 2) throw new Error('lcm(a, b) expects 2 integer arguments.');
+          if (args[0].kind !== 'big' || args[1].kind !== 'big') {
+            throw new Error('lcm(a, b) requires exact integer arguments.');
+          }
+          const a = args[0].val < 0n ? -args[0].val : args[0].val;
+          const b = args[1].val < 0n ? -args[1].val : args[1].val;
+          if (a === 0n || b === 0n) return { kind: 'big', val: 0n, method: 'Exact BigInt LCM' };
+          let x = a;
+          let y = b;
+          while (y !== 0n) {
+            const t = x % y;
+            x = y;
+            y = t;
+          }
+          return { kind: 'big', val: (a / x) * b, method: 'Exact BigInt LCM' };
+        }
+        case 'isprime': {
+          if (args.length !== 1 || args[0].kind !== 'big') {
+            throw new Error('isprime(n) expects 1 exact integer argument.');
+          }
+          return {
+            kind: 'big',
+            val: isProbablePrime(args[0].val) ? 1n : 0n,
+            method: 'Miller-Rabin Primality Test (1=prime, 0=composite)',
+            note: isProbablePrime(args[0].val)
+              ? `${args[0].val.toString()} is probable prime (12-base Miller-Rabin).`
+              : `${args[0].val.toString()} is composite.`,
+          };
+        }
+        case 'nroot': {
+          if (args.length !== 2) throw new Error('nroot(x, n) expects 2 arguments.');
+          const x = toDecimalSafe(args[0]);
+          const n = toDecimalSafe(args[1]);
+          if (n.isZero()) throw new Error('Root degree n cannot be zero.');
+          if (x.isNegative()) {
+            if (!n.isInteger() || n.mod(2).isZero()) {
+              throw new Error('Even root of a negative number is not real.');
+            }
+            return {
+              kind: 'dec',
+              val: x.abs().pow(new Decimal(1).div(n)).neg(),
+              method: 'Decimal.js High-Precision nth Root',
+            };
+          }
           return {
             kind: 'dec',
-            val: toRadians(toDecimalSafe(args[0])).sin(),
-            method: `Decimal.js (${angleMode})`,
+            val: x.pow(new Decimal(1).div(n)),
+            method: 'Decimal.js High-Precision nth Root',
           };
-        case 'cos':
+        }
+        case 'logb': {
+          if (args.length !== 2) throw new Error('logb(x, base) expects 2 arguments.');
+          const x = toDecimalSafe(args[0]);
+          const base = toDecimalSafe(args[1]);
+          if (x.lte(0) || base.lte(0) || base.eq(1)) {
+            throw new Error('logb(x, base) requires x > 0, base > 0, and base ≠ 1.');
+          }
+          return { kind: 'dec', val: x.ln().div(base.ln()), method: 'Decimal.js High Precision' };
+        }
+        case 'sin': {
+          if (args.length !== 1) throw new Error('sin(x) expects 1 argument.');
+          const x = toDecimalSafe(args[0]);
+          if (angleMode === 'DEG' && x.mod(180).isZero()) {
+            return { kind: 'big', val: 0n, method: `Exact Trig (DEG)` };
+          }
+          return { kind: 'dec', val: toRadians(x).sin(), method: `Decimal.js (${angleMode})` };
+        }
+        case 'cos': {
+          if (args.length !== 1) throw new Error('cos(x) expects 1 argument.');
+          const x = toDecimalSafe(args[0]);
+          if (angleMode === 'DEG' && x.minus(90).mod(180).isZero()) {
+            return { kind: 'big', val: 0n, method: `Exact Trig (DEG)` };
+          }
+          return { kind: 'dec', val: toRadians(x).cos(), method: `Decimal.js (${angleMode})` };
+        }
+        case 'tan': {
+          if (args.length !== 1) throw new Error('tan(x) expects 1 argument.');
+          const x = toDecimalSafe(args[0]);
+          if (angleMode === 'DEG' && x.minus(90).mod(180).isZero()) {
+            throw new Error(`tan(${x.toString()}°) is undefined (vertical asymptote).`);
+          }
+          return { kind: 'dec', val: toRadians(x).tan(), method: `Decimal.js (${angleMode})` };
+        }
+        case 'asin': {
+          if (args.length !== 1) throw new Error('asin(x) expects 1 argument.');
+          const x = toDecimalSafe(args[0]);
+          if (x.abs().gt(1)) throw new Error('asin(x) domain is [-1, 1].');
+          const rad = x.asin();
           return {
             kind: 'dec',
-            val: toRadians(toDecimalSafe(args[0])).cos(),
+            val: angleMode === 'DEG' ? rad.mul(180).div(Decimal.acos(-1)) : rad,
             method: `Decimal.js (${angleMode})`,
           };
-        case 'tan':
+        }
+        case 'acos': {
+          if (args.length !== 1) throw new Error('acos(x) expects 1 argument.');
+          const x = toDecimalSafe(args[0]);
+          if (x.abs().gt(1)) throw new Error('acos(x) domain is [-1, 1].');
+          const rad = x.acos();
           return {
             kind: 'dec',
-            val: toRadians(toDecimalSafe(args[0])).tan(),
+            val: angleMode === 'DEG' ? rad.mul(180).div(Decimal.acos(-1)) : rad,
             method: `Decimal.js (${angleMode})`,
           };
+        }
+        case 'atan': {
+          if (args.length !== 1) throw new Error('atan(x) expects 1 argument.');
+          const rad = toDecimalSafe(args[0]).atan();
+          return {
+            kind: 'dec',
+            val: angleMode === 'DEG' ? rad.mul(180).div(Decimal.acos(-1)) : rad,
+            method: `Decimal.js (${angleMode})`,
+          };
+        }
+        case 'sinh': {
+          if (args.length !== 1) throw new Error('sinh(x) expects 1 argument.');
+          return { kind: 'dec', val: toDecimalSafe(args[0]).sinh(), method: 'Decimal.js Hyperbolic' };
+        }
+        case 'cosh': {
+          if (args.length !== 1) throw new Error('cosh(x) expects 1 argument.');
+          return { kind: 'dec', val: toDecimalSafe(args[0]).cosh(), method: 'Decimal.js Hyperbolic' };
+        }
+        case 'tanh': {
+          if (args.length !== 1) throw new Error('tanh(x) expects 1 argument.');
+          return { kind: 'dec', val: toDecimalSafe(args[0]).tanh(), method: 'Decimal.js Hyperbolic' };
+        }
+        case 'asinh': {
+          if (args.length !== 1) throw new Error('asinh(x) expects 1 argument.');
+          return { kind: 'dec', val: toDecimalSafe(args[0]).asinh(), method: 'Decimal.js Hyperbolic' };
+        }
+        case 'acosh': {
+          if (args.length !== 1) throw new Error('acosh(x) expects 1 argument.');
+          const x = toDecimalSafe(args[0]);
+          if (x.lt(1)) throw new Error('acosh(x) requires x ≥ 1.');
+          return { kind: 'dec', val: x.acosh(), method: 'Decimal.js Hyperbolic' };
+        }
+        case 'atanh': {
+          if (args.length !== 1) throw new Error('atanh(x) expects 1 argument.');
+          const x = toDecimalSafe(args[0]);
+          if (x.abs().gte(1)) throw new Error('atanh(x) requires -1 < x < 1.');
+          return { kind: 'dec', val: x.atanh(), method: 'Decimal.js Hyperbolic' };
+        }
         case 'pow': {
           if (args.length !== 2) throw new Error('pow(a, b) expects 2 arguments.');
           return makePowerResult(args[0], args[1], opts);
         }
         case 'floor':
+          if (args.length !== 1) throw new Error('floor(x) expects 1 argument.');
           return { kind: 'dec', val: toDecimalSafe(args[0]).floor(), method: 'Decimal.js' };
         case 'ceil':
+          if (args.length !== 1) throw new Error('ceil(x) expects 1 argument.');
           return { kind: 'dec', val: toDecimalSafe(args[0]).ceil(), method: 'Decimal.js' };
+        case 'round': {
+          if (args.length < 1 || args.length > 2) throw new Error('round(x[, decimals]) expects 1 or 2 arguments.');
+          const d = args.length === 2 ? Math.max(0, Math.min(100, Number(toDecimalSafe(args[1]).toFixed(0)))) : 0;
+          return { kind: 'dec', val: toDecimalSafe(args[0]).toDecimalPlaces(d), method: 'Decimal.js Rounding' };
+        }
+        case 'trunc':
+          if (args.length !== 1) throw new Error('trunc(x) expects 1 argument.');
+          return { kind: 'dec', val: toDecimalSafe(args[0]).trunc(), method: 'Decimal.js' };
+        case 'sign':
+          if (args.length !== 1) throw new Error('sign(x) expects 1 argument.');
+          return { kind: 'big', val: BigInt(toDecimalSafe(args[0]).cmp(0)), method: 'Exact Sign (-1, 0, 1)' };
         default:
           throw new Error(`Unknown function "${name}()".`);
       }
@@ -1036,8 +1248,14 @@ export function evaluateBigExpression(
   }
   const previewLimit = opts.previewLimit ?? 5_000;
   const started = performance.now();
-  const value = parseAndEvaluate(expression, opts);
-  checkCancel(opts);
+  activeDeadlineMs = opts.timeoutMs && opts.timeoutMs > 0 ? started + opts.timeoutMs : 0;
+  let value: EvalVal;
+  try {
+    value = parseAndEvaluate(expression, opts);
+    checkCancel(opts);
+  } finally {
+    activeDeadlineMs = 0;
+  }
 
   let fullText = '';
   let totalDigits = 0;

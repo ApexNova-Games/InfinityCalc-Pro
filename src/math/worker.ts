@@ -14,6 +14,7 @@ type WorkerRequest =
       angleMode: 'RAD' | 'DEG';
       precision: number;
       ansValue?: string;
+      memValue?: string;
     }
   | {
       type: 'find-prime';
@@ -57,6 +58,8 @@ self.onmessage = (event: MessageEvent<WorkerRequest>) => {
         precision: data.precision,
         previewLimit: 5_000,
         ansValue: data.ansValue,
+        memValue: data.memValue,
+        timeoutMs: 30_000,
         shouldCancel,
         onProgress: (phase, percent) => {
           post({ type: 'progress', jobId, phase, percent });
