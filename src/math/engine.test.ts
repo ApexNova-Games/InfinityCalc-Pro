@@ -86,3 +86,20 @@ test('Birthday in Pi finder locates known digit pattern at exact 1-based offset'
   const found2 = findBirthdayInPi('', '9265', 200);
   assert.equal(found2.matches[0].position, 5);
 });
+
+test('DEG special angles return exact values and repeating decimals are marked Approximate', () => {
+  assert.equal(evaluateBigExpression('sin(30)', { angleMode: 'DEG' }).fullText, '0.5');
+  assert.equal(evaluateBigExpression('cos(60)', { angleMode: 'DEG' }).fullText, '0.5');
+  assert.equal(evaluateBigExpression('cos(120)', { angleMode: 'DEG' }).fullText, '-0.5');
+  assert.equal(evaluateBigExpression('sin(270)', { angleMode: 'DEG' }).fullText, '-1');
+  assert.equal(evaluateBigExpression('tan(135)', { angleMode: 'DEG' }).fullText, '-1');
+  assert.throws(() => evaluateBigExpression('tan(90)', { angleMode: 'DEG' }), /undefined/);
+
+  const exactSum = evaluateBigExpression('0.1 + 0.2');
+  assert.equal(exactSum.fullText, '0.3');
+  assert.equal(exactSum.result.isExact, true);
+
+  const repeating = evaluateBigExpression('1/7', { precision: 100 });
+  assert.equal(repeating.result.isExact, false);
+});
+

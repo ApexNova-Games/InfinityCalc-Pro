@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Math Guides &amp; Documentation — InfinityCalc Pro</title>
+    <meta
+      name="description"
+      content="Complete practical guides for InfinityCalc Pro: scientific math, big-number calculations, algebra solvers, calculus, matrices, statistics, graphing, and unit conversions."
+    />
+    <link rel="canonical" href="https://infinitycalc-pro.ai.studio/guides.html" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root { --bg:#0c0e12; --surface:#13171f; --border:rgba(148,163,184,0.16); --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; }
+      * { box-sizing:border-box; }
+      html,body { margin:0; padding:0; background:var(--bg); color:var(--text); font-family:'Plus Jakarta Sans',system-ui,sans-serif; line-height:1.7; }
+      a { color:var(--accent); text-decoration:none; }
+      a:hover { text-decoration:underline; }
+      .wrap { max-width:920px; margin:0 auto; padding:0 20px; }
+      header { border-bottom:1px solid var(--border); position:sticky; top:0; background:rgba(12,14,18,0.92); backdrop-filter:blur(12px); z-index:10; }
+      .nav { display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:62px; flex-wrap:wrap; padding:10px 0; }
+      .brand { display:inline-flex; align-items:center; gap:10px; color:var(--text); font-family:'Bricolage Grotesque',sans-serif; font-weight:700; }
+      .links { display:flex; align-items:center; gap:15px; font-size:0.84rem; flex-wrap:wrap; }
+      .links a { color:var(--muted); }
+      .links a.active,.links a:hover { color:var(--text); text-decoration:none; }
+      main { padding:44px 0 64px; }
+      .kicker { font-family:'JetBrains Mono',monospace; font-size:0.72rem; color:var(--accent); text-transform:uppercase; letter-spacing:0.08em; }
+      h1 { font-family:'Bricolage Grotesque',sans-serif; font-size:clamp(1.9rem,4vw,2.6rem); margin:8px 0 12px; letter-spacing:-0.025em; }
+      h2 { font-family:'Bricolage Grotesque',sans-serif; font-size:1.3rem; margin:34px 0 10px; padding-top:10px; border-top:1px solid var(--border); }
+      p,li { color:var(--muted); font-size:0.93rem; }
+      strong { color:var(--text); }
+      .toc { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px 20px; margin:20px 0 28px; display:flex; flex-wrap:wrap; gap:10px 18px; font-size:0.86rem; }
+      code { font-family:'JetBrains Mono',monospace; font-size:0.84em; background:rgba(148,163,184,0.12); padding:2px 6px; border-radius:5px; color:var(--text); }
+      pre { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:14px 16px; overflow-x:auto; font-family:'JetBrains Mono',monospace; font-size:0.82rem; color:#e2e8f0; }
+      .cta { margin-top:34px; background:var(--surface); border:1px solid rgba(56,189,248,0.3); border-radius:14px; padding:18px 20px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
+      .btn { display:inline-block; background:var(--accent); color:#04131c; font-weight:700; font-size:0.86rem; padding:10px 18px; border-radius:10px; }
+      .btn:hover { opacity:0.92; text-decoration:none; }
+      footer { border-top:1px solid var(--border); padding:22px 0 40px; font-size:0.82rem; color:var(--muted); display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; }
+      .footer-links { display:flex; gap:15px; flex-wrap:wrap; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap nav">
+        <a class="brand" href="/website.html"><img src="/icon.svg" alt="" width="26" height="26" style="border-radius:7px" /><span>ApexNova Games</span></a>
+        <nav class="links" aria-label="Site navigation">
+          <a href="/website.html">Website</a>
+          <a href="/guides.html" class="active">Guides</a>
+          <a href="/about.html">About</a>
+          <a href="/faq.html">FAQ</a>
+          <a href="/contact.html">Contact</a>
+          <a href="/">Calculator</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="kicker">Original Documentation</div>
+      <h1>InfinityCalc Pro Math Guides</h1>
+      <p>Practical reference for every real mathematical tool currently implemented in InfinityCalc Pro. No placeholder commands — every example below runs directly in the live app.</p>
+
+      <nav class="toc" aria-label="Guide sections">
+        <a href="#scientific">1. Scientific Calculator</a>
+        <a href="#big-numbers">2. Large-Number Calculations</a>
+        <a href="#algebra">3. Algebra &amp; Equations</a>
+        <a href="#calculus">4. Calculus &amp; Series</a>
+        <a href="#matrices">5. Matrices &amp; Vectors</a>
+        <a href="#fractions">6. Fractions &amp; Complex</a>
+        <a href="#statistics">7. Statistics &amp; Probability</a>
+        <a href="#graphing">8. Interactive Graphing</a>
+      </nav>
+
+      <h2 id="scientific">1. Scientific Calculator &amp; Memory Registers</h2>
+      <p>Switch between <strong>Std</strong> and <strong>Sci</strong> modes inside the main calculator. Toggle <strong>DEG</strong> / <strong>RAD</strong> before evaluating trigonometric functions (in <code>DEG</code> mode, special values like <code>sin(30) = 0.5</code>, <code>sin(180) = 0</code>, and asymptotes like <code>tan(90)</code> are guarded cleanly).</p>
+      <ul>
+        <li><strong>Supported functions:</strong> <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>asin</code>, <code>acos</code>, <code>atan</code>, <code>sinh</code>, <code>cosh</code>, <code>tanh</code>, <code>ln</code>, <code>log10</code>, <code>log2</code>, <code>logb(x, base)</code>, <code>sqrt</code>, <code>nroot(x, n)</code>, <code>exp</code>, <code>abs</code>, and <code>mod</code>.</li>
+        <li><strong>Constants &amp; implicit multiply:</strong> <code>pi</code> (π), <code>tau</code> (τ = 2π), <code>e</code>, <code>phi</code> (φ), <code>ans</code>, and memory recall <code>mem</code> / <code>m</code>. Expressions like <code>2pi</code> and <code>3(4+5)</code> work automatically.</li>
+        <li><strong>Memory controls:</strong> <code>MC</code> clears memory, <code>MR</code> inserts stored value, <code>M+</code> adds the current result, <code>M-</code> subtracts, and <code>MS</code> overwrites memory.</li>
+      </ul>
+
+      <h2 id="big-numbers">2. Large-Number Calculations &amp; Number Theory</h2>
+      <p>Heavy calculations execute off the main thread in a Web Worker using native <code>BigInt</code> and binary splitting so your interface stays responsive.</p>
+      <pre>100!                  → Exact 158-digit integer
+2^10000               → Exact 3,011-digit integer
+fib(1000)             → Exact 209-digit Fibonacci number (fast doubling)
+choose(5000, 2500)    → Exact binomial coefficient
+perm(50, 10)          → Exact permutations
+gcd(48, 180)          → 12
+lcm(12, 18)           → 36
+modpow(4, 13, 497)    → 445
+pi(500)               → 500 fractional digits of Pi via Chudnovsky algorithm
+10^100000000          → Scientific tower representation (never prints "Infinity")</pre>
+      <p>After evaluating a large integer, switch between <strong>Digits &amp; Search</strong> (find patterns like birthdays or sequences), <strong>Analysis</strong> (digit frequency &amp; Benford's Law), and <strong>Bases</strong> (binary, octal, hexadecimal conversions).</p>
+
+      <h2 id="algebra">3. Algebra, Equations &amp; Systems (Math Lab)</h2>
+      <p>Open <strong>Math Lab → Equations &amp; Calculus</strong> for deterministic solvers:</p>
+      <ul>
+        <li><strong>Linear equations &amp; inequalities:</strong> Solve <code>ax + b = c</code> and <code>ax + b ≤ c</code> (or <code>&lt;</code>, <code>≥</code>, <code>&gt;</code>) with clear handling for negative coefficient flips.</li>
+        <li><strong>Quadratic equations:</strong> Exact discriminant analysis distinguishing two real roots, repeated real roots, and complex conjugate roots.</li>
+        <li><strong>Higher-degree polynomials:</strong> Enter coefficients from highest degree to constant term to find approximate real and complex roots numerically.</li>
+        <li><strong>Systems of linear equations:</strong> Solve <code>Ax = b</code> with Gaussian elimination and partial pivoting, flagging singular or inconsistent systems clearly.</li>
+      </ul>
+
+      <h2 id="calculus">4. Calculus, Derivatives, Integrals &amp; Series</h2>
+      <ul>
+        <li><strong>Symbolic polynomial derivative:</strong> Differentiate polynomial coefficient vectors term by term.</li>
+        <li><strong>Numerical derivative:</strong> Central difference approximation <code>(f(x+h) − f(x−h)) / (2h)</code> evaluated using our safe recursive-descent function parser.</li>
+        <li><strong>Definite numerical integral:</strong> Composite Simpson's rule over <code>[a, b]</code> with clearly marked numerical accuracy.</li>
+        <li><strong>Finite sums &amp; products:</strong> Evaluate Σ and Π series across an integer index range.</li>
+      </ul>
+
+      <h2 id="matrices">5. Matrices &amp; Vectors</h2>
+      <p>Enter matrices row by row inside <strong>Math Lab → Matrices &amp; Vectors</strong> (supports matrices up to 10×10). Available operations include addition, subtraction, multiplication, transpose, trace, determinant, matrix inverse (with singularity detection), rank, and 2×2 eigenvalues. Vector tools compute dot product, 3D cross product, magnitude, normalization, and angle between vectors.</p>
+
+      <h2 id="fractions">6. Exact Fractions &amp; Complex Numbers</h2>
+      <p>The <strong>Fractions &amp; Complex</strong> tab reduces fractions using exact <code>BigInt</code> GCD so denominators never lose precision. Convert between improper fractions, mixed numbers, and decimals. Complex arithmetic supports addition, subtraction, multiplication, division (catching zero divisors), conjugate, modulus <code>|z|</code>, argument <code>arg(z)</code>, real powers, and principal square roots.</p>
+
+      <h2 id="statistics">7. Statistics, Probability &amp; Unit Conversions</h2>
+      <p>Paste comma- or space-separated datasets to compute count, sum, mean, median, modes, range, sample and population variance/standard deviation, quartiles, and IQR. Additional tools compute linear regression (<code>slope</code>, <code>intercept</code>, <code>R²</code>), normal distribution PDF/CDF, and exact binomial probability. The <strong>Unit Converter</strong> covers 10 categories: Length, Mass, Temperature, Area, Volume, Time, Speed, Data, Energy, and Pressure.</p>
+
+      <h2 id="graphing">8. Interactive Graphing</h2>
+      <p><strong>Math Lab → Graphing</strong> plots up to three Cartesian functions <code>y = f(x)</code>, polar curves <code>r = f(θ)</code>, or parametric curves <code>(x(t), y(t))</code>. Pan by dragging, zoom with the controls, hover to inspect coordinates, and automatically locate approximate intersection points between <code>f₁(x)</code> and <code>f₂(x)</code> via sign-change detection and bisection refinement.</p>
+
+      <div class="cta">
+        <div>
+          <strong style="display:block;">Ready to try an example?</strong>
+          <span style="font-size:0.86rem;color:var(--muted);">Launch the interactive calculator or Math Lab right in your browser — no login required.</span>
+        </div>
+        <a class="btn" href="/">Open InfinityCalc Pro</a>
+      </div>
+    </main>
+    <footer class="wrap">
+      <span>© 2026 ApexNova Games · InfinityCalc Pro</span>
+      <div class="footer-links">
+        <a href="/">Calculator</a>
+        <a href="/about.html">About</a>
+        <a href="/faq.html">FAQ</a>
+        <a href="/contact.html">Contact</a>
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/terms.html">Terms</a>
+      </div>
+    </footer>
+  </body>
+</html>

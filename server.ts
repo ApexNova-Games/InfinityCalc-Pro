@@ -1444,10 +1444,45 @@ async function main() {
 
   if (IS_PROD) {
     const distDir = path.join(__dirname, 'dist');
+    const staticRootFiles: Record<string, { file: string; type: string }> = {
+      '/ads.txt': { file: 'ads.txt', type: 'text/plain; charset=utf-8' },
+      '/robots.txt': { file: 'robots.txt', type: 'text/plain; charset=utf-8' },
+      '/sitemap.xml': { file: 'sitemap.xml', type: 'application/xml; charset=utf-8' },
+      '/privacy': { file: 'privacy.html', type: 'text/html; charset=utf-8' },
+      '/privacy/': { file: 'privacy.html', type: 'text/html; charset=utf-8' },
+      '/terms': { file: 'terms.html', type: 'text/html; charset=utf-8' },
+      '/terms/': { file: 'terms.html', type: 'text/html; charset=utf-8' },
+      '/about': { file: 'about.html', type: 'text/html; charset=utf-8' },
+      '/about/': { file: 'about.html', type: 'text/html; charset=utf-8' },
+      '/guides': { file: 'guides.html', type: 'text/html; charset=utf-8' },
+      '/guides/': { file: 'guides.html', type: 'text/html; charset=utf-8' },
+      '/faq': { file: 'faq.html', type: 'text/html; charset=utf-8' },
+      '/faq/': { file: 'faq.html', type: 'text/html; charset=utf-8' },
+      '/contact': { file: 'contact.html', type: 'text/html; charset=utf-8' },
+      '/contact/': { file: 'contact.html', type: 'text/html; charset=utf-8' },
+      '/website': { file: 'website.html', type: 'text/html; charset=utf-8' },
+      '/website/': { file: 'website.html', type: 'text/html; charset=utf-8' },
+    };
+    app.use((req, res, next) => {
+      const entry = staticRootFiles[req.path];
+      if (!entry) return next();
+      const target = path.join(distDir, entry.file);
+      res.setHeader('Content-Type', entry.type);
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.sendFile(target, (err) => {
+        if (err) {
+          if (!res.headersSent) res.status(404).type('text/plain').send('Not found');
+        }
+      });
+    });
     app.use(express.static(distDir));
     app.use((req, res) => {
       if (req.path.startsWith('/api/')) {
         res.status(404).json({ ok: false, error: 'API route not found.' });
+        return;
+      }
+      if (/\.(txt|xml|json|webmanifest|ico|png|svg|jpg|webp|js|css|map)$/i.test(req.path)) {
+        res.status(404).type('text/plain').send('Not found');
         return;
       }
       res.sendFile(path.join(distDir, 'index.html'));

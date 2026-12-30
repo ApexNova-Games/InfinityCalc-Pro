@@ -466,6 +466,10 @@ class InfinityCalcApp {
           <span>${APP_NAME} · Powered by ${STUDIO_NAME}</span>
           <div class="flex flex-wrap items-center gap-4">
             <a href="/website.html" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)] inline-flex items-center gap-1">Website ${icons.externalLink}</a>
+            <a href="/guides.html" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)] inline-flex items-center gap-1">Guides ${icons.externalLink}</a>
+            <a href="/about.html" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)] inline-flex items-center gap-1">About ${icons.externalLink}</a>
+            <a href="/faq.html" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)] inline-flex items-center gap-1">FAQ ${icons.externalLink}</a>
+            <a href="/contact.html" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)] inline-flex items-center gap-1">Contact ${icons.externalLink}</a>
             <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)] inline-flex items-center gap-1">Privacy ${icons.externalLink}</a>
             <a href="/terms.html" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text)] inline-flex items-center gap-1">Terms ${icons.externalLink}</a>
             ${APEXNOVA_APPS.map(
@@ -654,6 +658,10 @@ class InfinityCalcApp {
             <button type="button" data-more-founder class="btn-secondary p-3 rounded-xl text-xs font-semibold flex items-center gap-2 min-h-[44px]">${icons.crown}<span>Founder</span></button>
           </div>
           <div class="flex flex-wrap gap-3 pt-2 text-[11px] text-[var(--text-muted)] border-t border-[var(--border)]">
+            <a href="/guides.html" target="_blank" rel="noopener noreferrer" class="underline">Guides</a>
+            <a href="/about.html" target="_blank" rel="noopener noreferrer" class="underline">About</a>
+            <a href="/faq.html" target="_blank" rel="noopener noreferrer" class="underline">FAQ</a>
+            <a href="/contact.html" target="_blank" rel="noopener noreferrer" class="underline">Contact</a>
             <a href="/website.html" target="_blank" rel="noopener noreferrer" class="underline">Website</a>
             <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="underline">Privacy Policy</a>
             <a href="/terms.html" target="_blank" rel="noopener noreferrer" class="underline">Terms</a>

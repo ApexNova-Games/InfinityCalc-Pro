@@ -1121,24 +1121,40 @@ function parseAndEvaluate(expression: string, opts: EngineOptions): EvalVal {
         case 'sin': {
           if (args.length !== 1) throw new Error('sin(x) expects 1 argument.');
           const x = toDecimalSafe(args[0]);
-          if (angleMode === 'DEG' && x.mod(180).isZero()) {
-            return { kind: 'big', val: 0n, method: `Exact Trig (DEG)` };
+          if (angleMode === 'DEG') {
+            const norm = x.mod(360).plus(360).mod(360);
+            if (norm.eq(0) || norm.eq(180)) return { kind: 'big', val: 0n, method: 'Exact Trig (DEG)' };
+            if (norm.eq(90)) return { kind: 'big', val: 1n, method: 'Exact Trig (DEG)' };
+            if (norm.eq(270)) return { kind: 'big', val: -1n, method: 'Exact Trig (DEG)' };
+            if (norm.eq(30) || norm.eq(150)) return { kind: 'dec', val: new Decimal('0.5'), method: 'Exact Trig (DEG)' };
+            if (norm.eq(210) || norm.eq(330)) return { kind: 'dec', val: new Decimal('-0.5'), method: 'Exact Trig (DEG)' };
           }
           return { kind: 'dec', val: toRadians(x).sin(), method: `Decimal.js (${angleMode})` };
         }
         case 'cos': {
           if (args.length !== 1) throw new Error('cos(x) expects 1 argument.');
           const x = toDecimalSafe(args[0]);
-          if (angleMode === 'DEG' && x.minus(90).mod(180).isZero()) {
-            return { kind: 'big', val: 0n, method: `Exact Trig (DEG)` };
+          if (angleMode === 'DEG') {
+            const norm = x.mod(360).plus(360).mod(360);
+            if (norm.eq(90) || norm.eq(270)) return { kind: 'big', val: 0n, method: 'Exact Trig (DEG)' };
+            if (norm.eq(0)) return { kind: 'big', val: 1n, method: 'Exact Trig (DEG)' };
+            if (norm.eq(180)) return { kind: 'big', val: -1n, method: 'Exact Trig (DEG)' };
+            if (norm.eq(60) || norm.eq(300)) return { kind: 'dec', val: new Decimal('0.5'), method: 'Exact Trig (DEG)' };
+            if (norm.eq(120) || norm.eq(240)) return { kind: 'dec', val: new Decimal('-0.5'), method: 'Exact Trig (DEG)' };
           }
           return { kind: 'dec', val: toRadians(x).cos(), method: `Decimal.js (${angleMode})` };
         }
         case 'tan': {
           if (args.length !== 1) throw new Error('tan(x) expects 1 argument.');
           const x = toDecimalSafe(args[0]);
-          if (angleMode === 'DEG' && x.minus(90).mod(180).isZero()) {
-            throw new Error(`tan(${x.toString()}°) is undefined (vertical asymptote).`);
+          if (angleMode === 'DEG') {
+            const norm = x.mod(360).plus(360).mod(360);
+            if (norm.eq(90) || norm.eq(270)) {
+              throw new Error(`tan(${x.toString()}°) is undefined (vertical asymptote).`);
+            }
+            if (norm.eq(0) || norm.eq(180)) return { kind: 'big', val: 0n, method: 'Exact Trig (DEG)' };
+            if (norm.eq(45) || norm.eq(225)) return { kind: 'big', val: 1n, method: 'Exact Trig (DEG)' };
+            if (norm.eq(135) || norm.eq(315)) return { kind: 'big', val: -1n, method: 'Exact Trig (DEG)' };
           }
           return { kind: 'dec', val: toRadians(x).tan(), method: `Decimal.js (${angleMode})` };
         }
@@ -1274,6 +1290,7 @@ export function evaluateBigExpression(
     isExact = true;
   } else if (value.kind === 'dec') {
     fullText = value.val.toString();
+    const activePrecision = Math.max(20, Math.min(5000, opts.precision ?? 100));
     // Guard against Decimal returning Infinity on extreme inputs
     if (fullText === 'Infinity' || fullText === '-Infinity' || fullText === 'NaN') {
       isScientificTower = true;
@@ -1284,6 +1301,10 @@ export function evaluateBigExpression(
     const counted = countDigitsString(fullText);
     totalDigits = counted.digits;
     exponentEstimate = counted.exponent;
+    // Decimal expansions reaching the active significant-digit cap are rounded approximations (e.g. 1/7, sqrt(2), pi).
+    if (!isScientificTower && value.val.precision(false) >= activePrecision - 1) {
+      isExact = false;
+    }
   } else {
     fullText = value.text;
     totalDigits = value.digits;

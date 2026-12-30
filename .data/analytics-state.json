@@ -25,6 +25,28 @@
         "declined": 0,
         "granted": 0
       }
+    },
+    "2026-12-30": {
+      "visits": 2,
+      "pageViews": 3,
+      "uniqueSessionHashes": [
+        "a8fbd211e32a84f7",
+        "7cf58046914db3e1"
+      ],
+      "modes": {
+        "calculator": 3,
+        "scientific": 4
+      },
+      "mathlabTools": {},
+      "sources": {
+        "direct": 2
+      },
+      "rewards": {
+        "viewed": 0,
+        "optedIn": 0,
+        "declined": 0,
+        "granted": 0
+      }
     }
   }
 }

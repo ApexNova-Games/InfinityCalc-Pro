@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>About — InfinityCalc Pro | ApexNova Games</title>
+    <meta
+      name="description"
+      content="Learn how InfinityCalc Pro by ApexNova Games performs accurate big-number, scientific, graphing, matrix, and statistical math locally in your browser."
+    />
+    <link rel="canonical" href="https://infinitycalc-pro.ai.studio/about.html" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root { --bg:#0c0e12; --surface:#13171f; --border:rgba(148,163,184,0.16); --text:#f1f5f9; --muted:#94a3b8; --accent:#38bdf8; }
+      * { box-sizing:border-box; }
+      html,body { margin:0; padding:0; background:var(--bg); color:var(--text); font-family:'Plus Jakarta Sans',system-ui,sans-serif; line-height:1.7; }
+      a { color:var(--accent); text-decoration:none; }
+      a:hover { text-decoration:underline; }
+      .wrap { max-width:860px; margin:0 auto; padding:0 20px; }
+      header { border-bottom:1px solid var(--border); position:sticky; top:0; background:rgba(12,14,18,0.92); backdrop-filter:blur(12px); }
+      .nav { display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:62px; flex-wrap:wrap; padding:10px 0; }
+      .brand { display:inline-flex; align-items:center; gap:10px; color:var(--text); font-family:'Bricolage Grotesque',sans-serif; font-weight:700; }
+      .links { display:flex; align-items:center; gap:15px; font-size:0.84rem; flex-wrap:wrap; }
+      .links a { color:var(--muted); }
+      .links a.active,.links a:hover { color:var(--text); text-decoration:none; }
+      main { padding:44px 0 64px; }
+      .kicker { font-family:'JetBrains Mono',monospace; font-size:0.72rem; color:var(--accent); text-transform:uppercase; letter-spacing:0.08em; }
+      h1 { font-family:'Bricolage Grotesque',sans-serif; font-size:clamp(1.9rem,4vw,2.6rem); margin:8px 0 14px; letter-spacing:-0.025em; }
+      h2 { font-family:'Bricolage Grotesque',sans-serif; font-size:1.3rem; margin:30px 0 10px; }
+      p,li { color:var(--muted); font-size:0.94rem; }
+      strong { color:var(--text); }
+      .card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:18px 20px; margin:18px 0; }
+      .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin-top:16px; }
+      .grid .card { margin:0; }
+      .grid h3 { margin:0 0 6px; font-size:0.98rem; color:var(--text); }
+      .grid p { margin:0; font-size:0.87rem; }
+      code { font-family:'JetBrains Mono',monospace; font-size:0.84em; background:rgba(148,163,184,0.12); padding:2px 6px; border-radius:5px; color:var(--text); }
+      footer { border-top:1px solid var(--border); padding:22px 0 40px; font-size:0.82rem; color:var(--muted); display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; }
+      .footer-links { display:flex; gap:15px; flex-wrap:wrap; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap nav">
+        <a class="brand" href="/website.html"><img src="/icon.svg" alt="" width="26" height="26" style="border-radius:7px" /><span>ApexNova Games</span></a>
+        <nav class="links" aria-label="Site navigation">
+          <a href="/website.html">Website</a>
+          <a href="/guides.html">Guides</a>
+          <a href="/about.html" class="active">About</a>
+          <a href="/faq.html">FAQ</a>
+          <a href="/contact.html">Contact</a>
+          <a href="/">Calculator</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="kicker">About InfinityCalc Pro</div>
+      <h1>Built for Real Math, Not Floating-Point Shortcuts</h1>
+      <p>
+        Standard browser calculators silently convert numbers into 64-bit IEEE-754 floating-point values. That breaks as soon as you enter <code>171!</code>, <code>2^1024</code>, or high-precision decimals like <code>0.1 + 0.2</code>. <strong>InfinityCalc Pro</strong> by ApexNova Games was built to solve that problem honestly inside an accessible, fast web app.
+      </p>
+
+      <h2>How the Engine Works</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Exact BigInt &amp; Binary Splitting</h3>
+          <p>Integer factorials, powers, Fibonacci numbers, binomial coefficients, permutations, GCD/LCM, modular exponentiation, and Chudnovsky Pi use native JavaScript <code>BigInt</code> inside a dedicated background Web Worker.</p>
+        </div>
+        <div class="card">
+          <h3>Decimal.js Arbitrary Precision</h3>
+          <p>Non-integer arithmetic, roots, logarithms, trigonometric functions, and hyperbolic functions run with selectable precision from <code>50</code> up to <code>5,000</code> significant digits instead of 15-digit floats.</p>
+        </div>
+        <div class="card">
+          <h3>Safe Recursive-Descent Parsing</h3>
+          <p>Both the main calculator and the graphing plotter compile expressions with dedicated tokenizers and parsers. User-entered expressions are never executed with <code>eval()</code> or <code>new Function()</code>.</p>
+        </div>
+      </div>
+
+      <h2>What We Label Clearly</h2>
+      <p>Every calculation separates <strong>Exact Results</strong> (for example <code>100!</code> or reduced BigInt fractions), <strong>Approximate Results</strong> (for example rounded decimal roots or trigonometric values), <strong>Numerical Approximations</strong> (definite integrals via Simpson's rule, numerical derivatives, bisection intersections), and <strong>Scientific Towers</strong> (astronomical powers such as <code>10^100,000,000</code> that exceed practical display memory). AI explanations are always labeled separately so you never confuse generated text with engine-verified math.</p>
+
+      <div class="card">
+        <strong>Independent Publisher:</strong> InfinityCalc Pro is developed and maintained by <strong>ApexNova Games</strong>. Read the <a href="/guides.html">Math Guides</a> to explore supported formulas, or email <a href="mailto:khamesravansh@gmail.com">khamesravansh@gmail.com</a> with feedback.
+      </div>
+    </main>
+    <footer class="wrap">
+      <span>© 2026 ApexNova Games · InfinityCalc Pro</span>
+      <div class="footer-links">
+        <a href="/">Calculator</a>
+        <a href="/guides.html">Guides</a>
+        <a href="/faq.html">FAQ</a>
+        <a href="/contact.html">Contact</a>
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/terms.html">Terms</a>
+      </div>
+    </footer>
+  </body>
+</html>

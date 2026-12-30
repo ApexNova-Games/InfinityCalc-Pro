@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /founder
+
+Sitemap: https://infinitycalc-pro.ai.studio/sitemap.xml
